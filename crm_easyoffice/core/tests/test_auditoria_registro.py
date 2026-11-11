@@ -46,7 +46,7 @@ def test_every_audited_table_has_its_trigger_as_declared():
             sql.argumentos_trigger(
                 auditada.entidad,
                 auditada.excluidos,
-                registro.ENMASCARADOS,
+                auditada.enmascarados,
             ),
         )
         for auditada in registro.AUDITADAS
@@ -82,7 +82,7 @@ def test_no_audited_column_looks_like_a_secret():
     sospechosas = []
     with connection.cursor() as cursor:
         for auditada in registro.AUDITADAS:
-            revisadas = {*auditada.excluidos, *registro.ENMASCARADOS}
+            revisadas = {*auditada.excluidos, *auditada.enmascarados}
             sospechosas += [
                 f"{auditada.tabla}.{columna.name}"
                 for columna in connection.introspection.get_table_description(

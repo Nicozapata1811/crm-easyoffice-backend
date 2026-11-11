@@ -190,8 +190,9 @@ CONSERVADOS = {
 # The contract types keep only the client's choices (plan, branch, date). A
 # type with its own form (PLT-03 …) also keeps what identifies a vehicle or a
 # place: its form module lists those paths (CLAVES_SENSIBLES) and
-# _datos_de_tramites replaces them. The column is still searched afterwards.
-REVISADOS = {"tramites.Tramite": {"datos"}}
+# _datos_de_tramites replaces them, and every value of datos_reservados (a
+# bank account number). Both columns are still searched afterwards.
+REVISADOS = {"tramites.Tramite": {"datos", "datos_reservados"}}
 
 # How each kind of sensitive case value is replaced, from the case id and
 # the original; the id keeps them distinct. The plate and the VIN keep a
@@ -204,6 +205,10 @@ DATOS_GENERADOS = {
     "nombre": lambda copia, pk, original: f"Persona Anonima {pk:04d}",
     "razon_social": lambda copia, pk, original: f"Empresa Anonima {pk:04d} SpA",
     "rut": lambda copia, pk, original: copia.rut(original),
+    "correo": lambda copia, pk, original: f"aviso{pk:04d}@example.test",
+    # A place may equal a person's comuna or region, which are anonymised.
+    "comuna": lambda copia, pk, original: f"Comuna Anonima {pk:04d}",
+    "region": lambda copia, pk, original: f"Region Anonima {pk:04d}",
 }
 
 VACIADOS = (
@@ -602,7 +607,15 @@ def _datos_de_tramites(copia: _Copia) -> None:
                         original,
                         DATOS_GENERADOS[clase](copia, tramite.pk, original),
                     )
-        Tramite.objects.filter(pk=tramite.pk).update(datos=datos)
+        # Reserved data (a bank account number): every value is replaced.
+        reservados = {
+            clave: copia.registrar(str(valor), f"{tramite.pk:010d}") if valor else valor
+            for clave, valor in tramite.datos_reservados.items()
+        }
+        Tramite.objects.filter(pk=tramite.pk).update(
+            datos=datos,
+            datos_reservados=reservados,
+        )
 
 
 def _cerrar_abiertos() -> None:

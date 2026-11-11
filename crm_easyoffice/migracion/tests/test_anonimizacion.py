@@ -52,6 +52,12 @@ from crm_easyoffice.migracion.anonimizacion import verificar
 from crm_easyoffice.tramites.formularios import FORMULARIOS
 from crm_easyoffice.tramites.models import EventoTramite
 from crm_easyoffice.tramites.models import Tramite
+from crm_easyoffice.tramites.services import iniciar_tramite
+from crm_easyoffice.tramites.services import tipo_tramite
+from crm_easyoffice.tramites.tests.factories import CUENTA_FICTICIA
+from crm_easyoffice.tramites.tests.factories import TIPO_ESTACIONAMIENTO
+from crm_easyoffice.tramites.tests.factories import cliente_persona
+from crm_easyoffice.tramites.tests.factories import datos_estacionamiento
 from crm_easyoffice.tramites.tests.factories import preparar_domicilio
 from crm_easyoffice.tramites.tests.factories import tramite_con_historia
 from crm_easyoffice.users.tests.factories import UserFactory
@@ -598,8 +604,54 @@ def test_a_shareholders_agreement_keeps_nothing_that_identifies_anyone(acuerdo):
     assert verificar(originales) == []
 
 
+@pytest.fixture
+def estacionamiento(django_capture_on_commit_callbacks) -> Tramite:
+    """A parking-space lease case (PLT-04), with its reserved account number."""
+    cliente = cliente_persona()
+    with django_capture_on_commit_callbacks(execute=True):
+        tramite = iniciar_tramite(
+            tipo_tramite(TIPO_ESTACIONAMIENTO),
+            cliente,
+            datos_estacionamiento(cliente),
+            canal=Tramite.Canal.BACKOFFICE,
+        )
+    tramite.refresh_from_db()
+    return tramite
+
+
+@pytest.mark.usefixtures("es_la_copia")
+def test_a_parking_lease_keeps_no_account_number_or_address(estacionamiento):
+    originales = {
+        CUENTA_FICTICIA,
+        "Avenida Simulada 1500",
+        "pagos@persona-ficticia.example",
+        "Joaquín Ignacio",
+    }
+
+    anonimizar()
+
+    estacionamiento.refresh_from_db()
+    assert estacionamiento.datos_reservados == {
+        "cuenta_numero": f"{estacionamiento.pk:010d}",
+    }
+    datos = estacionamiento.datos
+    assert datos["inmueble"]["direccion"] == f"Calle Anonima {estacionamiento.pk:04d}"
+    assert (
+        datos["cuenta"]["correo_aviso"] == f"aviso{estacionamiento.pk:04d}@example.test"
+    )
+    # A document's snapshot prints the account too: snapshots are replaced
+    # whole, as test_a_snapshot_value_no_record_holds_is_replaced_and_searched
+    # shows. Here the template is not in storage, so no document exists.
+    assert verificar(originales) == []
+
+
 @pytest.mark.parametrize("plantilla", sorted(FORMULARIOS))
-def test_every_path_a_case_form_keeps_is_classified(plantilla, arriendo, acuerdo):
+def test_every_path_a_case_form_keeps_is_classified(
+    plantilla,
+    arriendo,
+    acuerdo,
+    estacionamiento,
+):
     formulario = FORMULARIOS[plantilla]
     casos = Tramite.objects.filter(tipo__configuracion__plantilla=plantilla)
     assert casos.exists(), f"add a fixture with a {plantilla} case"
@@ -608,6 +660,8 @@ def test_every_path_a_case_form_keeps_is_classified(plantilla, arriendo, acuerdo
         rutas = set(_rutas(caso.datos))
         clasificadas = set(formulario.CLAVES_SENSIBLES) | formulario.CLAVES_CONSERVADAS
         assert rutas - clasificadas == set()
+        reservadas = getattr(formulario, "CLAVES_RESERVADAS", set())
+        assert set(caso.datos_reservados) - reservadas == set()
     assert not set(formulario.CLAVES_SENSIBLES) & formulario.CLAVES_CONSERVADAS
 
 

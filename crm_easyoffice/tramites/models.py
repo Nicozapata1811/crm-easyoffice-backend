@@ -157,6 +157,14 @@ class Tramite(TimestampedModel):
         default=Canal.PORTAL,
     )
     datos = models.JSONField(_("datos"), default=dict, blank=True)
+    # What a case must keep but no one may read in the audit log: the
+    # lessor's account number (PLT-04). The audit trigger masks the whole
+    # column as "***" (core.auditoria.registro), and it is never logged.
+    datos_reservados = models.JSONField(
+        _("datos reservados"),
+        default=dict,
+        blank=True,
+    )
     contrato = models.ForeignKey(
         "contratos.Contrato",
         verbose_name=_("contrato"),

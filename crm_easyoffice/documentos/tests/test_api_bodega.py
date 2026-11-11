@@ -179,6 +179,12 @@ def test_the_startable_types_are_listed():
             "formulario": "PLT-05",
         },
         {
+            "codigo": "arriendo-estacionamiento",
+            "nombre": "Arriendo de estacionamiento",
+            "tipos_cliente": ["persona"],
+            "formulario": "PLT-04",
+        },
+        {
             "codigo": "arriendo-vehiculo",
             "nombre": "Arriendo de vehículo",
             "tipos_cliente": ["empresa"],

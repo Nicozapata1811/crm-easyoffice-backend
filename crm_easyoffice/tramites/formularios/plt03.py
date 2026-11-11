@@ -52,6 +52,7 @@ CLAVES_SENSIBLES = {
     "vehiculo.patente": "patente",
     "vehiculo.vin": "vin",
     "medio_pago_otro": "texto",
+    "comuna": "comuna",
 }
 # The rest of ``datos``: record ids, choices, dates, amounts and the
 # vehicle's make. A test fails when a path is in neither.
@@ -59,7 +60,6 @@ CLAVES_CONSERVADAS = {
     "personas",
     "arrendador",
     "representante",
-    "comuna",
     "fecha",
     "vehiculo.marca",
     "vehiculo.modelo",
@@ -107,7 +107,8 @@ class VehiculoSerializer(serializers.Serializer):
     def validate_anio(self, valor: int) -> int:
         tope = timezone.localdate().year + 1
         if valor > tope:
-            raise serializers.ValidationError(f"El año no puede pasar de {tope}.")
+            msg = f"El año no puede pasar de {tope}."
+            raise serializers.ValidationError(msg)
         return valor
 
     def validate_vin(self, valor: str) -> str:
@@ -195,7 +196,7 @@ def medio_pago(datos: dict[str, Any]) -> str:
 def fecha_termino(datos: dict[str, Any]) -> date:
     """The lease's last day.
 
-    ASSUMPTION: pending validation with Easy Office. Start + term − 1 day,
+    ASSUMPTION: pending validation with Easy Office. Start + term - 1 day,
     as RN-37 sets for the service contracts.
     """
     return calcular_vencimiento(
@@ -214,7 +215,7 @@ def prefill(cliente: Cliente) -> dict[str, Any]:
     return datos
 
 
-def valores(tramite: Tramite) -> dict[str, Any]:
+def valores(tramite: Tramite, *, con_reservados: bool = True) -> dict[str, Any]:
     """A saved case as the form's payload, with its people as on record now."""
     datos = tramite.datos
     actuales = datos_contratante(tramite.cliente)

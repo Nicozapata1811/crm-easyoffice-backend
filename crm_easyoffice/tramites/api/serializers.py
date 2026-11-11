@@ -211,6 +211,9 @@ class FormularioPortalSerializer(serializers.Serializer):
     planes = PlanSerializer(many=True)
     inmuebles = serializers.DictField(child=InmuebleSerializer(many=True))
     datos = serializers.JSONField(allow_null=True)
+    # A type with its own form (PLT-03 …): which one, and what it charges.
+    formulario = serializers.CharField(allow_null=True)
+    precio = serializers.JSONField(allow_null=True)
 
 
 class TipoTramiteSerializer(serializers.Serializer):
@@ -312,6 +315,7 @@ class TramiteSerializer(serializers.ModelSerializer[Tramite]):
     editable = serializers.SerializerMethodField()
     contrato = serializers.SerializerMethodField()
     resumen = serializers.SerializerMethodField()
+    formulario = serializers.SerializerMethodField()
     venta = VentaTramiteSerializer(allow_null=True)
     eventos = EventoPortalSerializer(many=True)
 
@@ -329,6 +333,7 @@ class TramiteSerializer(serializers.ModelSerializer[Tramite]):
             "datos",
             "contrato",
             "resumen",
+            "formulario",
             "venta",
             "eventos",
             "created_at",
@@ -361,6 +366,15 @@ class TramiteSerializer(serializers.ModelSerializer[Tramite]):
         """A case without a contract in ``{etiqueta, valor}`` lines; else empty."""
         formulario = formulario_de(tramite.tipo)
         return formulario.resumen(tramite) if formulario else []
+
+    @extend_schema_field(serializers.JSONField(allow_null=True))
+    def get_formulario(self, tramite: Tramite) -> dict[str, Any] | None:
+        """A case with its own form, as that form's payload, to edit it.
+
+        The client's copy leaves reserved data out (a bank account number).
+        """
+        formulario = formulario_de(tramite.tipo)
+        return formulario.valores(tramite, con_reservados=False) if formulario else None
 
     @extend_schema_field(serializers.JSONField(allow_null=True))
     def get_contrato(self, tramite: Tramite) -> dict[str, Any] | None:
@@ -416,7 +430,6 @@ class TramiteBackofficeSerializer(TramiteSerializer):
     """The executive also sees the client, the internal note and who moved it."""
 
     cliente = serializers.SerializerMethodField()
-    formulario = serializers.SerializerMethodField()
     eventos = EventoBackofficeSerializer(many=True)
 
     canal_que_edita = Tramite.Canal.BACKOFFICE
@@ -425,7 +438,6 @@ class TramiteBackofficeSerializer(TramiteSerializer):
         fields = [
             *TramiteSerializer.Meta.fields,
             "cliente",
-            "formulario",
             "detalle_pendiente",
             "canal",
         ]
@@ -433,9 +445,9 @@ class TramiteBackofficeSerializer(TramiteSerializer):
 
     @extend_schema_field(serializers.JSONField(allow_null=True))
     def get_formulario(self, tramite: Tramite) -> dict[str, Any] | None:
-        """A case without a contract as its form's payload, to edit it."""
+        """A case with its own form, as that form's payload; staff get it whole."""
         formulario = formulario_de(tramite.tipo)
-        return formulario.valores(tramite) if formulario else None
+        return formulario.valores(tramite, con_reservados=True) if formulario else None
 
     @extend_schema_field(serializers.JSONField())
     def get_cliente(self, tramite: Tramite) -> dict[str, Any]:

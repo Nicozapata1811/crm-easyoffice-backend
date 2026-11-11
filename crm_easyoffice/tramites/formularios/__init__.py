@@ -9,9 +9,12 @@ Each module provides:
 
 - ``Serializer``: the request's validation;
 - ``guardar(cliente, datos)``: saves the parties and returns what the case
-  keeps in ``Tramite.datos`` (people by id, never copied);
+  keeps in ``Tramite.datos`` (people by id, never copied); a ``reservados``
+  key goes to ``Tramite.datos_reservados`` instead, which the audit log
+  masks (a bank account number);
 - ``prefill(cliente)``: what the client's own records already hold;
-- ``valores(tramite)``: a saved case as the form's payload, for editing;
+- ``valores(tramite, con_reservados=…)``: a saved case as the form's
+  payload, for editing; without reserved data for the portal;
 - ``resumen(tramite)``: label/value lines for the case screens;
 - ``CLAVES_SENSIBLES`` and ``CLAVES_CONSERVADAS``: every ``datos`` path,
   classified for migracion.anonimizacion (replaced, or kept).
@@ -23,13 +26,18 @@ from typing import TYPE_CHECKING
 from typing import Any
 
 from . import plt03
+from . import plt04
 from . import plt05
 
 if TYPE_CHECKING:
     from crm_easyoffice.tramites.models import TipoTramite
 
 # Template code → form module. A new document adds its own.
-FORMULARIOS: dict[str, Any] = {plt03.PLANTILLA: plt03, plt05.PLANTILLA: plt05}
+FORMULARIOS: dict[str, Any] = {
+    plt03.PLANTILLA: plt03,
+    plt04.PLANTILLA: plt04,
+    plt05.PLANTILLA: plt05,
+}
 
 
 def sin_contrato(tipo: TipoTramite) -> bool:

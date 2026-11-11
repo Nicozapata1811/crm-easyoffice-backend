@@ -19,6 +19,7 @@ from django.core.management.base import CommandError
 from django.utils import timezone
 
 from crm_easyoffice.clientes.models import Cliente
+from crm_easyoffice.clientes.models import Persona
 from crm_easyoffice.clientes.services import CAMPOS_PERSONA
 from crm_easyoffice.clientes.services import datos_contratante
 from crm_easyoffice.clientes.services import persona_por_rut
@@ -157,10 +158,72 @@ def acuerdo_accionistas(cliente: Cliente) -> dict[str, Any]:
     }
 
 
+def arriendo_estacionamiento(cliente: Cliente) -> dict[str, Any]:
+    """A parking-space lease (PLT-04) as its form posts it; the client leases."""
+    persona = cliente.persona
+    arrendatario = {
+        "rut": persona.rut,
+        "nombres": persona.nombres,
+        "apellido_paterno": persona.apellido_paterno,
+        "apellido_materno": persona.apellido_materno,
+        "nacionalidad": persona.nacionalidad or "chilena",
+        "estado_civil": persona.estado_civil or "soltero",
+        "profesion": persona.profesion or "comerciante",
+        "domicilio": persona.domicilio or "Avenida Ficticia 300, depto. 41",
+        "comuna": persona.comuna or "Providencia",
+        "region": persona.region or "Región Metropolitana de Santiago",
+        "email": persona.email or "persona.demo@example.test",
+    }
+    return {
+        "fecha": timezone.localdate().isoformat(),
+        "arrendador": _como_registrada(
+            {
+                **_accionista(3, "90000303-K", 1),
+                "email": "representante.demo3@example.test",
+            },
+        ),
+        "arrendatario": arrendatario,
+        "inmueble": {
+            "numero_depto": "41",
+            "direccion": "Avenida Ficticia 300",
+            "comuna": "Providencia",
+            "region": "Región Metropolitana de Santiago",
+            "fojas": "1111",
+            "numero": "2222",
+            "conservador": "Santiago",
+            "anio": 2020,
+        },
+        "estacionamiento": {"numero": "E-12", "piso": "-1"},
+        "renta": 75000,
+        "cuenta": {
+            "tipo": "corriente",
+            "banco": "Banco Demo",
+            "numero": "00-000-00000-1",
+            "correo_aviso": "pagos.demo@example.test",
+        },
+        "plazo_meses": 12,
+        "fecha_inicio": date(timezone.localdate().year, 12, 1).isoformat(),
+        "renovacion_meses": 12,
+    }
+
+
 # Case type code → the demo request of its form. A new document adds its own.
 DEMOS = {
     "arriendo-vehiculo": arriendo_vehiculo,
     "acuerdo-accionistas": acuerdo_accionistas,
+}
+
+# The documents whose client is a person, and their demo request. The client
+# is the demo person PERSONA_DEMO, a client of its own.
+DEMOS_PERSONA = {"arriendo-estacionamiento": arriendo_estacionamiento}
+# A fictitious person client for the person documents (PLT-04), one the test
+# PSC knows (a demo warehouse owner). It has no portal account: its case waits
+# for payment until one is created.
+PERSONA_DEMO = {
+    "rut": "90000201-7",
+    "nombres": "Carolina Andrea",
+    "apellido_paterno": "Bodeguera",
+    "apellido_materno": "Ejemplo",
 }
 
 
@@ -188,7 +251,14 @@ class Command(BaseCommand):
             raise CommandError(msg)
         ejecutivo = get_user_model().objects.filter(email=EJECUTIVO).first()
 
-        for codigo, demo in DEMOS.items():
+        persona = persona_por_rut(PERSONA_DEMO["rut"]) or Persona.objects.create(
+            **PERSONA_DEMO,
+        )
+        de_persona, _ = Cliente.objects.get_or_create(persona=persona)
+        casos = [(codigo, demo, cliente) for codigo, demo in DEMOS.items()]
+        casos += [(codigo, demo, de_persona) for codigo, demo in DEMOS_PERSONA.items()]
+
+        for codigo, demo, cliente in casos:
             tipo = tipo_tramite(codigo)
             if Tramite.objects.filter(cliente=cliente, tipo=tipo).exists():
                 self.stdout.write(f"{tipo.nombre}: the demo case already exists.")

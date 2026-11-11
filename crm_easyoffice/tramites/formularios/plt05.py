@@ -53,10 +53,10 @@ CLAVES_SENSIBLES = {
     "articulos.nuevo": "razon_social",
     "mandatario.nombre": "nombre",
     "mandatario.rut": "rut",
+    "ciudad": "comuna",
 }
 CLAVES_CONSERVADAS = {
     "personas",
-    "ciudad",
     "fecha",
     "accionistas.persona",
     "accionistas.acciones",
@@ -204,7 +204,7 @@ def accionistas_de(
     return [(personas.get(a["persona"]), a) for a in datos["accionistas"]]
 
 
-def valores(tramite: Tramite) -> dict[str, Any]:
+def valores(tramite: Tramite, *, con_reservados: bool = True) -> dict[str, Any]:
     """A saved case as the form's payload, with its people as on record now."""
     datos = tramite.datos
     return {

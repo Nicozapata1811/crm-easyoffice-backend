@@ -128,6 +128,10 @@ TRANSICIONES: dict[Situacion, set[Situacion]] = {
 }
 
 NUEVA_FECHA = "La fecha de inicio ya pasó: elige una nueva para emitir el contrato."
+SOLO_PERSONAS = (
+    "El trámite «{nombre}» en línea es para personas. Escríbenos y te ayudamos "
+    "a contratarlo."
+)
 SOLO_EMPRESAS = (
     "El trámite «{nombre}» en línea es para empresas. Escríbenos y te ayudamos "
     "a contratarlo."
@@ -336,7 +340,12 @@ def no_disponible(
     """
     if not cliente_admitido(cliente, tipo):
         if canal == Tramite.Canal.PORTAL:
-            return [SOLO_EMPRESAS.format(nombre=tipo.nombre)]
+            solo = (
+                SOLO_PERSONAS
+                if "empresa" not in tipo.configuracion.get("tipos_cliente", [])
+                else SOLO_EMPRESAS
+            )
+            return [solo.format(nombre=tipo.nombre)]
         return [f"«{tipo.nombre}» no es para este tipo de cliente."]
     if sin_contrato(tipo):
         return _no_disponible_sin_contrato(tipo, canal)
@@ -629,6 +638,22 @@ def iniciar_tramite(
     return tramite
 
 
+def _datos_del_formulario(
+    tipo: TipoTramite,
+    cliente: Cliente,
+    datos: dict[str, Any],
+) -> dict[str, Any]:
+    """What a case without a contract keeps, as ``Tramite`` fields.
+
+    The form module saves the parties and returns the case's data; a
+    ``reservados`` key in it goes to ``datos_reservados``, which the audit
+    log masks.
+    """
+    guardados = formulario_de(tipo).guardar(cliente, datos)
+    reservados = guardados.pop("reservados", {})
+    return {"datos": guardados, "datos_reservados": reservados}
+
+
 def _iniciar_sin_contrato(
     tipo: TipoTramite,
     cliente: Cliente,
@@ -646,7 +671,7 @@ def _iniciar_sin_contrato(
             cliente=cliente,
             tipo=tipo,
             canal=canal,
-            datos=formulario_de(tipo).guardar(cliente, datos),
+            **_datos_del_formulario(tipo, cliente, datos),
             creado_por=usuario,
         )
         EventoTramite.objects.create(
@@ -717,7 +742,7 @@ def actualizar_tramite(
                 raise TransicionInvalidaError(msg) from None
         if not con_contrato:
             Tramite.objects.filter(pk=tramite.pk).update(
-                datos=formulario_de(tramite.tipo).guardar(tramite.cliente, datos),
+                **_datos_del_formulario(tramite.tipo, tramite.cliente, datos),
                 venta=None,
             )
             tramite = _mover(

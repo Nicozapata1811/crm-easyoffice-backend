@@ -51,9 +51,13 @@ def test_it_starts_one_case_per_document_once(
         with django_capture_on_commit_callbacks(execute=True):
             call_command("seed_demo_documentos", force=True)
 
-    casos = Tramite.objects.filter(cliente=cliente_demo)
+    casos = list(Tramite.objects.filter(cliente=cliente_demo))
     assert sorted(c.tipo.codigo for c in casos) == sorted(seed.DEMOS)
-    for caso in casos:
+    de_persona = list(
+        Tramite.objects.filter(cliente__persona__rut=seed.PERSONA_DEMO["rut"]),
+    )
+    assert sorted(c.tipo.codigo for c in de_persona) == sorted(seed.DEMOS_PERSONA)
+    for caso in [*casos, *de_persona]:
         assert (caso.estado, caso.motivo.codigo) == ("pendiente", "revision_borrador")
         assert caso.documentos.count() == 1
 
@@ -88,5 +92,10 @@ def test_a_demo_person_already_on_record_is_used_as_recorded(
 
 
 def test_its_ruts_are_fictitious_and_valid():
-    for rut in (seed.RUT_CLIENTE, seed.REPRESENTANTE["rut"], seed.ARRENDADOR["rut"]):
+    for rut in (
+        seed.RUT_CLIENTE,
+        seed.REPRESENTANTE["rut"],
+        seed.ARRENDADOR["rut"],
+        seed.PERSONA_DEMO["rut"],
+    ):
         validate_rut(rut)
