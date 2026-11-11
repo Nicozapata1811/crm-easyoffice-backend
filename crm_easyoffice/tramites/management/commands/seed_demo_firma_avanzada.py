@@ -1,11 +1,13 @@
-"""Switch the case types to the advanced signature, for a local demo (IN-01).
+"""Load the advanced signature's demo data, for a local demo (IN-01).
 
-For local development and demos only, with the test PSC running
-(started with ``docker compose up``). Its signatures have no legal
-validity. It runs seed_demo_bodega first, so the branches, the warehouses
-and Easy Office's representative exist; their fictitious RUTs are in the test
-PSC's fictitious registry (firma_sandbox/fixtures/identidades_demo.json).
-``--asistida`` puts both types back on the assisted signature.
+Every case type is on the advanced signature since tramites 0012; this
+command loads what signing needs and sets the level again. For local
+development and demos only, with the test PSC running (started with
+``docker compose up``). Its signatures have no legal validity. It runs
+seed_demo_bodega first, so the branches, the warehouses and Easy Office's
+representative exist; their fictitious RUTs are in the test PSC's fictitious
+registry (firma_sandbox/fixtures/identidades_demo.json). ``--asistida`` puts
+every type back on the assisted signature.
 """
 
 from __future__ import annotations

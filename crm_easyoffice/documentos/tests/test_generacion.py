@@ -94,6 +94,7 @@ def test_both_card_images_are_embedded_and_namespaces_kept(caso):
     )
 
 
+@pytest.mark.usefixtures("firma_asistida")
 def test_hashes_snapshot_signers_and_template_version(caso):
     documento = caso.documentos.get()
 

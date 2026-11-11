@@ -102,6 +102,7 @@ def test_a_company_client_reads_that_the_parking_lease_is_for_people():
     )
 
 
+@pytest.mark.usefixtures("firma_asistida")
 def test_a_client_files_a_vehicle_lease_reviews_confirms_pays_and_it_completes(
     django_capture_on_commit_callbacks,
 ):

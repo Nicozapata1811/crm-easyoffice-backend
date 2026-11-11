@@ -155,9 +155,17 @@ class PaymentProvider(ABC): ...
 - **Signature.** Provider is `tufirma.digital`. Credentials are **not available
   yet** (TA-07) and are being requested by the company.
   - **Level per case type.** `TipoTramite.configuracion["firma"]["nivel"]` is
-    `asistida` (default, tramites 0006: the executive uploads the signed PDF)
-    or `avanzada`. `firma.firmantes` optionally orders the roles, and may add
-    `representante_emisor`, Easy Office's representative.
+    `avanzada` (every type since tramites 0012: the document goes to the
+    signature provider, locally and in staging the test PSC, with codes and
+    links in Mailpit) or `asistida` (the executive uploads the signed PDF;
+    types without the key, tramites 0006). `firma.firmantes` optionally
+    orders the roles, and may add `representante_emisor`, Easy Office's
+    representative. Contract types (PLT-01, PLT-02) sign in the demo order
+    `cliente_representante`, `representante_emisor`, `autorizante`
+    (ASSUMPTION, RN-39); PLT-03 … keep their own parties. Every signer must
+    be in the test PSC's fictitious registry (`registrar_identidad`). Tests
+    of the assisted upload use the `firma_asistida` fixture. Production has
+    no real provider yet (TA-07): it needs one before going live.
   - **Provider.** `SIGNATURE_PROVIDER=http|simulated` (`integrations/signature/registry.py`).
     `http.py` (`HttpSignatureProvider`) talks to any provider over HTTP;
     every provider-specific name sits in its mapping section, so tufirma is a
@@ -585,7 +593,8 @@ Tests use the simulated converter.
       their row (`accionistas: [{}, {rut: …}]`).
     - Signers: `arrendador`, then `cliente_representante` (`firma.firmantes`).
       `Firmante.Rol` also has `arrendatario` and `accionista`; a role may
-      have several signers. `seed_demo_firma_avanzada` changes only the level
+      have several signers. Signed with the advanced signature (tramites
+      0012); `seed_demo_firma_avanzada` changes only the level
       of these types.
     - API: `tipos/` adds `tipos_cliente` and `formulario` (the template code
       of the type's own form, or null); `formulario/` adds `formulario` and
@@ -863,7 +872,8 @@ Done:
   backoffice, with the variation points for the engine in
   `docs/variation-points.md`;
 - the advanced signature through an HTTP provider, end to end against the
-  test PSC (`firma_sandbox/`, IN-01), `asistida` by default.
+  test PSC (`firma_sandbox/`, IN-01), the default for every case type
+  (tramites 0012).
 
 Still to build: user management (HU-02). The audit log (HU-30, HU-31) and the
 expiry alerts (HU-42, HU-53) are done.

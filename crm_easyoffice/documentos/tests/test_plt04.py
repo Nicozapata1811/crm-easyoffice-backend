@@ -345,6 +345,7 @@ def test_the_client_never_reads_the_account_number_in_the_portal(
 # --- The flow ---------------------------------------------------------------------
 
 
+@pytest.mark.usefixtures("firma_asistida")
 def test_the_case_runs_to_completed_with_one_sale_and_no_contract(
     caso,
     ejecutivo,

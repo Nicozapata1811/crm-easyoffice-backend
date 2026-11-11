@@ -46,6 +46,10 @@ Every `ASSUMPTION` below is marked in the code as
 | **Signers** | The client's representative and the owner company's representative. | The client's representative and the warehouse owner (person). | The owner (`arrendador`), then the client's representative. Easy Office never signs. The same person may hold both roles. | The lessor (`arrendador`), then the lessee (`arrendatario`). | Every shareholder (`accionista`), in the order typed. | Each template's `contexto().firmantes`. | `firmantes`: a list of roles → people from the same source map. |
 | **Client-facing copy** | Portal copy, now built from the type's `nombre` (`SOLO_EMPRESAS`, `NO_DISPONIBLE`). | The same generic copy; the form's title is the type's `nombre`; signer and summary labels follow the contract's property ("Propietario de la bodega"). Staff see the detailed `problemas`. | The case screens show `resumen`, label/value lines built by the form module. | `resumen`, with the account masked (`****1234`). | `resumen`, as PLT-03: shareholders, articles by name, agent. | Constants in `tramites/services.py`; frontend `features/tramites/formulario/roles.ts` and `features/tramites/contrato.ts`. | Per-type copy, or generic copy built from `nombre`. |
 
+Since tramites 0012 every type signs with the **advanced signature** (the
+test PSC locally and in staging); the assisted upload in the rows above stays
+available per type (`firma.nivel: "asistida"`).
+
 Shared and **not** forked:
 - the parties clause and Easy Office's representative;
 - the complementary-services annex: OB-04, whose "desde" prices differ

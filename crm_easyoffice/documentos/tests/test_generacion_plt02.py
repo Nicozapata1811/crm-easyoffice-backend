@@ -192,6 +192,7 @@ def test_the_plan_term_prints_everywhere(  # noqa: PLR0913, PLR0917 - parametriz
     assert "$ 0" in texto
 
 
+@pytest.mark.usefixtures("firma_asistida")
 def test_hashes_signers_and_frozen_snapshot(caso):
     documento = caso.documentos.get()
     dueno = Autorizante.objects.get(

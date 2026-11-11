@@ -103,6 +103,7 @@ def subir(tramite, documento, contenido=PDF_FIRMADO, nombre="firmado.pdf", rol=N
 
 
 class TestPortal:
+    @pytest.mark.usefixtures("firma_asistida")
     def test_lists_the_versions_of_an_own_case(self, caso):
         cuenta, tramite, documento = caso
 
@@ -200,6 +201,7 @@ class TestBackoffice:
         assert portal(cuenta).get(url).status_code == HTTPStatus.FORBIDDEN
 
 
+@pytest.mark.usefixtures("firma_asistida")
 class TestSubirFirmado:
     def test_completes_the_case_and_puts_the_contract_in_force(
         self,
@@ -325,6 +327,7 @@ class TestAuditoria:
             accion=RegistroAuditoria.Accion.DESCARGA_DOCUMENTO,
         ).exists()
 
+    @pytest.mark.usefixtures("firma_asistida")
     def test_the_generation_and_the_signed_upload_are_in_the_log(
         self,
         caso,

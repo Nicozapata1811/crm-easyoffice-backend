@@ -133,6 +133,7 @@ def webhook(client_publico, proveedor, solicitud, tipo, capture):
         )
 
 
+@pytest.mark.usefixtures("firma_asistida")
 def test_assisted_types_are_untouched(
     client,
     proveedor,
@@ -730,3 +731,25 @@ def test_a_refused_signature_action_is_not_audited(
 
     assert respuesta.status_code == HTTPStatus.CONFLICT
     assert _eventos_de_firma(documento) == []
+
+
+def test_every_case_type_uses_the_advanced_signature_by_default(db):
+    """tramites 0012: contract types get the demo signers, the rest keep
+    their own parties."""
+    firmas = {t.codigo: t.configuracion["firma"] for t in TipoTramite.objects.all()}
+
+    assert {f["nivel"] for f in firmas.values()} == {"avanzada"}
+    assert firmas["domicilio-tributario"]["firmantes"] == [
+        "cliente_representante",
+        "representante_emisor",
+        "autorizante",
+    ]
+    assert firmas["arriendo-vehiculo"]["firmantes"] == [
+        "arrendador",
+        "cliente_representante",
+    ]
+    assert firmas["acuerdo-accionistas"]["firmantes"] == ["accionista"]
+    assert firmas["arriendo-estacionamiento"]["firmantes"] == [
+        "arrendador",
+        "arrendatario",
+    ]

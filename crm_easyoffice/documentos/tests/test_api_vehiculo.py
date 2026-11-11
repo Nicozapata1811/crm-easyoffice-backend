@@ -320,6 +320,7 @@ class TestValidacion:
         assert ajena.comuna == "La Florida"
 
 
+@pytest.mark.usefixtures("firma_asistida")
 def test_the_case_runs_from_start_to_completed_with_the_assisted_upload(
     ejecutivo,
     cliente,

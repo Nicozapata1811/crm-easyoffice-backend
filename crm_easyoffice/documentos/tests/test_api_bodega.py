@@ -63,6 +63,7 @@ def iniciar(client, cliente, inmuebles, django_capture_on_commit_callbacks, **ex
         )
 
 
+@pytest.mark.usefixtures("firma_asistida")
 @pytest.mark.parametrize("rol", [roles.EJECUTIVO, roles.ADMINISTRADOR])
 def test_an_executive_runs_the_case_from_start_to_signature(
     rol,

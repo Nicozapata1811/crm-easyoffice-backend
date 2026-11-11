@@ -364,6 +364,7 @@ def test_editing_saves_a_shareholder_of_this_client_again(
 # --- The flow ---------------------------------------------------------------------
 
 
+@pytest.mark.usefixtures("firma_asistida")
 def test_the_case_runs_to_completed_with_one_sale_and_no_contract(
     ejecutivo,
     cliente,
