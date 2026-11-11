@@ -455,7 +455,7 @@ Tests use the simulated converter.
     (a case and its dated history), `ventas.tests.factories.venta_pagada`
     and `documentos.tests.factories.documento_generado` (a row on the seeded
     PLT-01 v1, no file rendered). A query-count test keeps the dashboard at
-    a fixed number of queries. The whole suite has 980 tests (firma_sandbox/ has its own 64).
+    a fixed number of queries. The whole suite has 1007 tests (firma_sandbox/ has its own 64).
 
 - **Sales** (`ventas/`): `Servicio` (admin-edited, example prices with
   `precio_confirmado=False`), `CicloPago` (único … anual, HU-23), `Venta`,
@@ -490,8 +490,9 @@ Tests use the simulated converter.
     `iva`; `total`, `subtotal` and `precio_unitario` are what is charged.
     A price that includes VAT is charged unchanged (domicile, warehouse,
     signature); a net one ("más IVA", `precio_incluye_iva` false) is charged
-    with its VAT. Arriendo de vehículo has a fictitious list price of 30.000
-    net (ventas 0018), not bookable from the catalogue: only its case sells it.
+    with its VAT. Arriendo de vehículo (30.000, ventas 0018) and acuerdo de
+    accionistas (50.000, ventas 0019) have fictitious net list prices, not
+    bookable from the catalogue: only their cases sell them.
   - Plans (`PlanServicio`, HU-24): the portal sells domicilio tributario as
     plan anual (12 months, 59.990, signature included) or semestral (6 months,
     39.990, the firma service charged on top, 5.000), from Easy Office's
@@ -585,6 +586,23 @@ Tests use the simulated converter.
     - `manage.py seed_demo_documentos` (DEBUG or `--force`, never production
       settings) starts one demo case per such document for the first demo
       portal client.
+  - **Shareholders' agreement (PLT-05, tramites 0008)**, type
+    `acuerdo-accionistas`: the same kind of case as PLT-03 (`contrato: false`,
+    backoffice, company clients, list price plus VAT, fictitious 50.000 net,
+    ventas 0019).
+    - Its form is `tramites/formularios/plt05.py`: city, date, one or more
+      shareholders (`Persona` with civil data, shares and capital), one or
+      more articles and the agent. `ARTICULOS` lists the article kinds
+      (`representante`, `razon_social`, `nombre_fantasia`); a new one is an
+      entry there plus its paragraph in `conversion/plt05.py`. Removing a
+      shareholder and adjusting the capital have no text from Easy Office and
+      are not offered.
+    - The template repeats the shareholder passage, the closing sentence and
+      the signature line per shareholder, and prints only the chosen articles,
+      in the chosen order, numbered from 1.
+    - Every shareholder signs (`accionista`, several signers of one role).
+    - The agent and an incoming representative are name and RUT in
+      `Tramite.datos`, not `Persona` rows; anonymisation replaces them.
   - Portal API for types sold by plan: `GET /api/portal/tramites/formulario/?tipo=`
     (`nombre`, plans, properties per role, pre-fill, plain reason),
     `POST /api/portal/tramites/` (`tipo`, section A, `plan`, `sucursal`,
