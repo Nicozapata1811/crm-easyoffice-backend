@@ -502,10 +502,13 @@ def test_the_audit_logs_rows_never_leave_the_copy():
 
 
 def _rutas(nodo, prefijo: str = ""):
-    """Dotted paths of a case's ``datos``; a list counts as one value."""
+    """Dotted paths of a case's ``datos``; a list of dicts shares its items' paths."""
     if isinstance(nodo, dict):
         for clave, hijo in nodo.items():
             yield from _rutas(hijo, f"{prefijo}.{clave}" if prefijo else clave)
+    elif isinstance(nodo, list) and nodo and isinstance(nodo[0], dict):
+        for hijo in nodo:
+            yield from _rutas(hijo, prefijo)
     else:
         yield prefijo
 
@@ -535,8 +538,68 @@ def arriendo(django_capture_on_commit_callbacks) -> Tramite:
     return tramite
 
 
+@pytest.fixture
+def acuerdo(django_capture_on_commit_callbacks) -> Tramite:
+    """A shareholders'-agreement case (PLT-05) with every article."""
+    from crm_easyoffice.tramites.services import iniciar_tramite  # noqa: PLC0415
+    from crm_easyoffice.tramites.services import tipo_tramite  # noqa: PLC0415
+    from crm_easyoffice.tramites.tests.factories import TIPO_ACUERDO  # noqa: PLC0415
+    from crm_easyoffice.tramites.tests.factories import cliente_empresa  # noqa: PLC0415
+    from crm_easyoffice.tramites.tests.factories import datos_acuerdo  # noqa: PLC0415
+    from crm_easyoffice.tramites.tests.factories import payload_acuerdo  # noqa: PLC0415
+
+    cliente = cliente_empresa()
+    articulos = [
+        *payload_acuerdo(cliente)["articulos"],
+        {"tipo": "nombre_fantasia", "actual": "Marca Vieja", "nuevo": "Marca Nueva"},
+    ]
+    with django_capture_on_commit_callbacks(execute=True):
+        tramite = iniciar_tramite(
+            tipo_tramite(TIPO_ACUERDO),
+            cliente,
+            datos_acuerdo(cliente, articulos=articulos),
+            canal=Tramite.Canal.BACKOFFICE,
+        )
+    tramite.refresh_from_db()
+    return tramite
+
+
+@pytest.mark.usefixtures("es_la_copia")
+def test_a_shareholders_agreement_keeps_nothing_that_identifies_anyone(acuerdo):
+    originales = {
+        "Pedro Saliente Inventado",
+        "Marta Entrante Supuesta",
+        "Luis Mandatario Ficticio",
+        "Nueva Ficticia del Norte SpA",
+        "Marca Vieja",
+        "Marca Nueva",
+        "Valentina Paz",
+        acuerdo.datos["mandatario"]["rut"],
+        acuerdo.datos["articulos"][1]["entrante_rut"],
+    }
+
+    anonimizar()
+
+    acuerdo.refresh_from_db()
+    datos = acuerdo.datos
+    mandatario = datos["mandatario"]
+    validate_rut(mandatario["rut"])
+    validate_rut(datos["articulos"][1]["entrante_rut"])
+    assert mandatario["nombre"] == f"Persona Anonima {acuerdo.pk:04d}"
+    assert datos["articulos"][0]["nueva"] == f"Empresa Anonima {acuerdo.pk:04d} SpA"
+    # Ids, shares and the chosen articles stay, so the case still works.
+    assert [a["tipo"] for a in datos["articulos"]] == [
+        "razon_social",
+        "representante",
+        "nombre_fantasia",
+    ]
+    assert [a["acciones"] for a in datos["accionistas"]] == [600, 400]
+    assert Persona.objects.filter(pk__in=datos["personas"]).count() == 2  # noqa: PLR2004
+    assert verificar(originales) == []
+
+
 @pytest.mark.parametrize("plantilla", sorted(FORMULARIOS))
-def test_every_path_a_case_form_keeps_is_classified(plantilla, arriendo):
+def test_every_path_a_case_form_keeps_is_classified(plantilla, arriendo, acuerdo):
     formulario = FORMULARIOS[plantilla]
     casos = Tramite.objects.filter(tipo__configuracion__plantilla=plantilla)
     assert casos.exists(), f"add a fixture with a {plantilla} case"
