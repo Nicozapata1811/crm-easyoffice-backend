@@ -41,6 +41,7 @@ from crm_easyoffice.tramites.services import verificar_para_firma
 from . import plt01
 from . import plt02
 from . import plt03
+from . import plt05
 from .comun import Contexto
 from .comun import DatosIncompletosError
 from .models import Documento
@@ -63,6 +64,7 @@ CONTEXTOS = {
     "PLT-01": plt01.contexto,
     "PLT-02": plt02.contexto,
     "PLT-03": plt03.contexto,
+    "PLT-05": plt05.contexto,
 }
 
 # Two identity-card images side by side fit the page at 60 mm each, also with

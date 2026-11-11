@@ -19,7 +19,9 @@ from django.core.management.base import CommandError
 from django.utils import timezone
 
 from crm_easyoffice.clientes.models import Cliente
+from crm_easyoffice.clientes.services import CAMPOS_PERSONA
 from crm_easyoffice.clientes.services import datos_contratante
+from crm_easyoffice.clientes.services import persona_por_rut
 from crm_easyoffice.core.validators import compute_rut_check_digit
 from crm_easyoffice.tramites.formularios import formulario_de
 from crm_easyoffice.tramites.models import Tramite
@@ -53,6 +55,24 @@ ARRENDADOR = {
 }
 
 
+def _como_registrada(datos: dict[str, Any]) -> dict[str, Any]:
+    """A demo party as on record, if it already is; the demo values fill the rest.
+
+    A demo person may already exist from an earlier demo case of another
+    client; such a record is reused unchanged, so the request must agree
+    with it.
+    """
+    persona = persona_por_rut(datos["rut"])
+    if persona is None:
+        return datos
+    registrados = {
+        campo: getattr(persona, campo)
+        for campo in CAMPOS_PERSONA
+        if campo in datos and getattr(persona, campo)
+    }
+    return {**datos, **registrados}
+
+
 def _seccion_a(cliente: Cliente) -> dict[str, Any]:
     """The client's own records, or the demo representative when it has none."""
     datos = datos_contratante(cliente)
@@ -71,7 +91,7 @@ def arriendo_vehiculo(cliente: Cliente) -> dict[str, Any]:
     hoy = timezone.localdate()
     return {
         **_seccion_a(cliente),
-        "arrendador": dict(ARRENDADOR),
+        "arrendador": _como_registrada(dict(ARRENDADOR)),
         "domicilio_empresa": "Avenida Ficticia 100, oficina 5",
         "comuna": "Santiago",
         "fecha": hoy.isoformat(),
@@ -91,8 +111,57 @@ def arriendo_vehiculo(cliente: Cliente) -> dict[str, Any]:
     }
 
 
+def _accionista(numero: int, rut: str, acciones: int) -> dict[str, Any]:
+    return _como_registrada(
+        {
+            "rut": rut,
+            "nombres": "Representante",
+            "apellido_paterno": "Demo",
+            "apellido_materno": str(numero),
+            "nacionalidad": "chilena",
+            "estado_civil": "soltero",
+            "profesion": "comerciante",
+            "domicilio": f"Pasaje Inventado {numero}00",
+            "comuna": "Ñuñoa",
+            "region": "Región Metropolitana de Santiago",
+            "email": f"representante.demo{numero}@example.test",
+            "acciones": acciones,
+            "capital": acciones * 1000,
+        },
+    )
+
+
+def acuerdo_accionistas(cliente: Cliente) -> dict[str, Any]:
+    """A shareholders' agreement (PLT-05) as its form posts it."""
+    return {
+        "ciudad": "Santiago",
+        "fecha": timezone.localdate().isoformat(),
+        "accionistas": [
+            _accionista(4, "90000304-8", 600),
+            _accionista(5, "90000305-6", 400),
+        ],
+        "articulos": [
+            {
+                "tipo": "representante",
+                "saliente": "Representante Demo 2",
+                "entrante_nombre": "Representante Demo 4",
+                "entrante_rut": "90000304-8",
+            },
+            {
+                "tipo": "nombre_fantasia",
+                "actual": "Demo Uno",
+                "nuevo": "Demo Uno Express",
+            },
+        ],
+        "mandatario": {"nombre": "Representante Demo 5", "rut": "90000305-6"},
+    }
+
+
 # Case type code → the demo request of its form. A new document adds its own.
-DEMOS = {"arriendo-vehiculo": arriendo_vehiculo}
+DEMOS = {
+    "arriendo-vehiculo": arriendo_vehiculo,
+    "acuerdo-accionistas": acuerdo_accionistas,
+}
 
 
 class Command(BaseCommand):

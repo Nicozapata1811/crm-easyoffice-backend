@@ -11,6 +11,7 @@ from django.utils import timezone
 from rest_framework import serializers
 
 from crm_easyoffice.clientes.api.serializers import RutField
+from crm_easyoffice.clientes.models import EstadoCivil
 from crm_easyoffice.clientes.services import CAMPOS_PERSONA
 from crm_easyoffice.clientes.services import PersonaConOtrosDatosError
 from crm_easyoffice.clientes.services import guardar_persona_de_tramite
@@ -138,3 +139,28 @@ def fecha_corta(valor: str | date) -> str:
 def pesos(valor: int) -> str:
     """``30000`` → ``$30.000``."""
     return "$" + f"{int(valor):,}".replace(",", ".")
+
+
+class PersonaCivilSerializer(PersonaSerializer):
+    """A party introduced with their civil data (a shareholder, a lessor).
+
+    The documents print nationality, civil status and profession, and the
+    region after the comuna.
+    """
+
+    nacionalidad = serializers.CharField(max_length=60)
+    estado_civil = serializers.ChoiceField(choices=EstadoCivil.choices)
+    profesion = serializers.CharField(max_length=100)
+    region = serializers.CharField(max_length=100)
+
+
+class NombreYRutSerializer(serializers.Serializer):
+    """Someone a document names without making them a party (an agent)."""
+
+    nombre = serializers.CharField(max_length=200)
+    rut = RutField()
+
+
+def entero(valor: int) -> str:
+    """``10000`` → ``10.000``."""
+    return f"{int(valor):,}".replace(",", ".")

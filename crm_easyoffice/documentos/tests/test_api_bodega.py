@@ -173,6 +173,12 @@ def test_the_startable_types_are_listed():
 
     assert respuesta.json() == [
         {
+            "codigo": "acuerdo-accionistas",
+            "nombre": "Acuerdo de accionistas",
+            "tipos_cliente": ["empresa"],
+            "formulario": "PLT-05",
+        },
+        {
             "codigo": "arriendo-vehiculo",
             "nombre": "Arriendo de vehículo",
             "tipos_cliente": ["empresa"],

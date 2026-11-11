@@ -23,12 +23,13 @@ from typing import TYPE_CHECKING
 from typing import Any
 
 from . import plt03
+from . import plt05
 
 if TYPE_CHECKING:
     from crm_easyoffice.tramites.models import TipoTramite
 
 # Template code → form module. A new document adds its own.
-FORMULARIOS: dict[str, Any] = {plt03.PLANTILLA: plt03}
+FORMULARIOS: dict[str, Any] = {plt03.PLANTILLA: plt03, plt05.PLANTILLA: plt05}
 
 
 def sin_contrato(tipo: TipoTramite) -> bool:

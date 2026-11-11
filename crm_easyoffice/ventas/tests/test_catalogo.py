@@ -191,7 +191,7 @@ PROXIMAMENTE = [
 
 
 # Priced later for their own case flow (ventas 0018): fictitious, net.
-CON_PRECIO_FICTICIO = {"arriendo-vehiculo": 30000}
+CON_PRECIO_FICTICIO = {"arriendo-vehiculo": 30000, "acuerdo-accionistas": 50000}
 
 
 class TestSeedVisibles:

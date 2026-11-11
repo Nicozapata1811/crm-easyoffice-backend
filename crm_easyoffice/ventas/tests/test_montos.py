@@ -86,4 +86,4 @@ def test_only_the_new_document_services_read_plus_vat():
         ),
     )
 
-    assert netos == {"arriendo-vehiculo"}
+    assert netos == {"arriendo-vehiculo", "acuerdo-accionistas"}

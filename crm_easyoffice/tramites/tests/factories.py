@@ -204,3 +204,77 @@ def datos_vehiculo(cliente, **extra: Any) -> dict[str, Any]:
     serializer = plt03.Serializer(data=payload_vehiculo(cliente, **extra))
     serializer.is_valid(raise_exception=True)
     return dict(serializer.validated_data)
+
+
+# The seeded shareholders'-agreement case type (tramites 0008, PLT-05).
+TIPO_ACUERDO = "acuerdo-accionistas"
+RUT_ACCIONISTA_1 = synthetic_rut(32_555_666)
+RUT_ACCIONISTA_2 = synthetic_rut(32_777_888)
+RUT_MANDATARIO = synthetic_rut(32_999_000)
+RUT_ENTRANTE = synthetic_rut(33_111_222)
+
+
+def accionista(rut: str = RUT_ACCIONISTA_1, **extra: Any) -> dict[str, Any]:
+    """A shareholder as the agreement's form posts it (JSON)."""
+    return {
+        "rut": rut,
+        "nombres": "Valentina Paz",
+        "apellido_paterno": "Supuesta",
+        "apellido_materno": "Imaginada",
+        "nacionalidad": "chilena",
+        "estado_civil": "soltero",
+        "profesion": "ingeniera comercial",
+        "domicilio": "Calle de Mentira 321",
+        "comuna": "Ñuñoa",
+        "region": "Región Metropolitana de Santiago",
+        "email": "accionista1@persona-ficticia.example",
+        "acciones": 600,
+        "capital": 600000,
+        **extra,
+    }
+
+
+def payload_acuerdo(cliente, **extra: Any) -> dict[str, Any]:
+    """The shareholders'-agreement form as the backoffice posts it (JSON)."""
+    return {
+        "tipo": TIPO_ACUERDO,
+        "cliente": cliente.pk,
+        "ciudad": "Santiago",
+        "fecha": str(timezone.localdate()),
+        "accionistas": [
+            accionista(),
+            accionista(
+                RUT_ACCIONISTA_2,
+                nombres="Tomás Andrés",
+                apellido_paterno="Inexistente",
+                apellido_materno="",
+                estado_civil="casado",
+                profesion="contador auditor",
+                domicilio="Pasaje Irreal 9",
+                comuna="Maipú",
+                email="accionista2@persona-ficticia.example",
+                acciones=400,
+                capital=400000,
+            ),
+        ],
+        "articulos": [
+            {"tipo": "razon_social", "nueva": "Nueva Ficticia del Norte SpA"},
+            {
+                "tipo": "representante",
+                "saliente": "Pedro Saliente Inventado",
+                "entrante_nombre": "Marta Entrante Supuesta",
+                "entrante_rut": RUT_ENTRANTE,
+            },
+        ],
+        "mandatario": {"nombre": "Luis Mandatario Ficticio", "rut": RUT_MANDATARIO},
+        **extra,
+    }
+
+
+def datos_acuerdo(cliente, **extra: Any) -> dict[str, Any]:
+    """The same form as its serializer leaves it (validated values)."""
+    from crm_easyoffice.tramites.formularios import plt05  # noqa: PLC0415
+
+    serializer = plt05.Serializer(data=payload_acuerdo(cliente, **extra))
+    serializer.is_valid(raise_exception=True)
+    return dict(serializer.validated_data)
