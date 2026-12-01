@@ -12,6 +12,7 @@ from crm_easyoffice.ventas.models import OrdenPago
 from crm_easyoffice.ventas.models import Pago
 from crm_easyoffice.ventas.models import Servicio
 from crm_easyoffice.ventas.models import Venta
+from crm_easyoffice.ventas.montos import desglosar
 
 MAX_CANTIDAD = 10
 
@@ -20,6 +21,9 @@ class ServicioSerializer(serializers.ModelSerializer[Servicio]):
     ciclo_pago_default = serializers.SlugRelatedField(
         slug_field="codigo",
         read_only=True,
+    )
+    precio_total = serializers.SerializerMethodField(
+        help_text=_("The list price with VAT, what the client pays, or null."),
     )
 
     class Meta:
@@ -31,12 +35,23 @@ class ServicioSerializer(serializers.ModelSerializer[Servicio]):
             "descripcion",
             "precio_base",
             "precio_incluye_iva",
+            "precio_total",
             "precio_confirmado",
             "ciclo_pago_default",
             "visible_en_portal",
             "se_vende_en_portal",
         ]
         read_only_fields = fields
+
+    @extend_schema_field(serializers.CharField(allow_null=True))
+    def get_precio_total(self, servicio: Servicio) -> str | None:
+        if servicio.precio_base is None:
+            return None
+        desglose = desglosar(
+            servicio.precio_base,
+            incluye_iva=servicio.precio_incluye_iva,
+        )
+        return str(desglose.total)
 
 
 class ItemVentaSerializer(serializers.ModelSerializer[ItemVenta]):

@@ -310,6 +310,24 @@ class TestVisibilidad:
         assert por_codigo["domicilio-tributario"]["se_vende_en_portal"] is True
         assert por_codigo["firma-electronica-avanzada"]["visible_en_portal"] is False
 
+    def test_payload_gives_the_price_with_vat_the_client_pays(self):
+        sin_precio = ServicioFactory.create(
+            codigo="sin-precio",
+            precio_base=None,
+            visible_en_portal=True,
+            se_vende_en_portal=False,
+        )
+
+        response = APIClient().get(reverse("portal:servicio-list"))
+
+        por_codigo = {fila["codigo"]: fila for fila in response.data}
+        # A net price adds 19 %; a price that includes VAT stays as it is.
+        assert por_codigo["arriendo-vehiculo"]["precio_total"] == "35700"
+        assert por_codigo["acuerdo-accionistas"]["precio_total"] == "59500"
+        domicilio = por_codigo["domicilio-tributario"]
+        assert domicilio["precio_total"] == domicilio["precio_base"]
+        assert por_codigo[sin_precio.codigo]["precio_total"] is None
+
     def test_payload_excludes_inactive_and_internal_services(self):
         ServicioFactory.create(codigo="inactivo", visible_en_portal=True, activo=False)
         ServicioFactory.create(

@@ -483,7 +483,9 @@ Tests use the simulated converter.
     portal flags: `se_vende_en_portal` (bookable online; a constraint stops
     it without a price) and `visible_en_portal` (a card on the landing).
     `/api/portal/servicios/` lists active services that are either, with
-    both flags, ordered by `orden`. Purchases accept only bookable ones.
+    both flags, ordered by `orden`, each with `precio_total` (the list price
+    with VAT, what the client pays, from `desglosar`; null without a price),
+    which the landing shows. Purchases accept only bookable ones.
     Firma electrónica avanzada is bookable but hidden (an add-on charged in
     the domicile flow); `0010_seed_servicios_visibles` adds bodega, arriendo
     de vehículo, arriendo de estacionamiento, acuerdo de accionistas and
