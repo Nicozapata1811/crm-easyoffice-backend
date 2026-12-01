@@ -17,6 +17,7 @@ from crm_easyoffice.tramites.services import pendientes_por_motivo
 from crm_easyoffice.tramites.services import ventas_por_ejecutivo
 from crm_easyoffice.ventas.services import total_vendido
 from crm_easyoffice.ventas.services import ventas_pagadas
+from crm_easyoffice.ventas.services import ventas_por_dia
 from crm_easyoffice.ventas.services import ventas_por_servicio
 
 if TYPE_CHECKING:
@@ -78,6 +79,7 @@ def calcular_indicadores(
             "total": total_vendido(ventas),
             "por_servicio": ventas_por_servicio(ventas),
             "por_ejecutivo": _por_ejecutivo(ventas),
+            "por_dia": ventas_por_dia(ventas, desde, hasta),
         },
         "tramites_pendientes": sum(fila["cantidad"] for fila in motivos),
         "tramites_pendientes_por_motivo": motivos,

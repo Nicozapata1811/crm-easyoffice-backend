@@ -24,6 +24,7 @@ from crm_easyoffice.ventas.services import crear_venta
 from crm_easyoffice.ventas.services import iniciar_pago
 from crm_easyoffice.ventas.services import total_vendido
 from crm_easyoffice.ventas.services import ventas_pagadas
+from crm_easyoffice.ventas.services import ventas_por_dia
 from crm_easyoffice.ventas.services import ventas_por_servicio
 from crm_easyoffice.ventas.tests.factories import OrdenPagoFactory
 from crm_easyoffice.ventas.tests.factories import ServicioFactory
@@ -255,6 +256,29 @@ class TestVentasDelPeriodo:
         assert not ventas.exists()
         assert total_vendido(ventas) == 0
         assert ventas_por_servicio(ventas) == []
+        assert {dia["monto"] for dia in ventas_por_dia(ventas, *SEPTIEMBRE)} == {0}
+
+    def test_sales_per_day_fill_every_day_in_local_time(self):
+        servicio = ServicioFactory.create(precio_base=Decimal(10000))
+        venta_pagada(en_santiago(2026, 8, 31, 23, 30), (servicio, 1))
+        venta_pagada(en_santiago(2026, 9, 1, 0, 30), (servicio, 1))
+        venta_pagada(en_santiago(2026, 9, 1, 18), (servicio, 2))
+        venta_pagada(en_santiago(2026, 9, 30, 23, 30), (servicio, 1))
+
+        ventas = ventas_pagadas(*SEPTIEMBRE)
+        por_dia = ventas_por_dia(ventas, *SEPTIEMBRE)
+
+        primero, segundo, ultimo = por_dia[0], por_dia[1], por_dia[-1]
+        assert (len(por_dia), primero["fecha"], primero["cantidad"]) == (
+            30,
+            "2026-09-01",
+            2,
+        )
+        assert primero["monto"] > 0
+        assert segundo == {"fecha": "2026-09-02", "monto": 0, "cantidad": 0}
+        assert ultimo["fecha"] == "2026-09-30"
+        assert ultimo["cantidad"] == 1
+        assert sum(dia["monto"] for dia in por_dia) == total_vendido(ventas)
 
     def test_breakdown_by_service_adds_up_to_the_total(self):
         domicilio = ServicioFactory.create(

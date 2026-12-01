@@ -505,7 +505,8 @@ no, `400`).
     "moneda": "CLP",
     "total": 0,
     "por_servicio": [{"servicio": "Domicilio tributario", "monto": 0, "cantidad": 0}],
-    "por_ejecutivo": [{"ejecutivo": "En línea (sin ejecutivo)", "monto": 0, "cantidad": 0}]
+    "por_ejecutivo": [{"ejecutivo": "En línea (sin ejecutivo)", "monto": 0, "cantidad": 0}],
+    "por_dia": [{"fecha": "2026-09-01", "monto": 0, "cantidad": 0}]
   },
   "tramites_pendientes": 0,
   "tramites_pendientes_por_motivo": [{"motivo": "firma", "nombre": "Firma", "cantidad": 0}],
@@ -517,7 +518,9 @@ no, `400`).
 Todas las cifras son reales (ya no existe `panel/ejemplo.py`); cada aplicación
 entrega las suyas por sus servicios. Claves nuevas: `fecha_referencia` y
 `tramites_pendientes_por_motivo` (`[{motivo, nombre, cantidad}]`).
-`tramites_pendientes` es la suma del desglose.
+`tramites_pendientes` es la suma del desglose. `ventas.por_dia` trae cada día
+del período (hora de Chile), con ceros los días sin ventas, para el gráfico de
+ventas del panel; sus montos suman `ventas.total`.
 
 - **Período** (`desde` … `hasta`, ambos inclusive en hora de Chile): `clientes`
   (`total` hasta `hasta`, `nuevos` en el período) y `ventas`.
