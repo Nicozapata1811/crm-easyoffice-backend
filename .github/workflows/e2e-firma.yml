@@ -64,15 +64,18 @@ jobs:
       - name: Build the images
         run: docker compose build django firma-sandbox
 
+      # Before the django service starts: its start script migrates too, and
+      # two migrations racing on the empty database fail with "already exists".
+      - name: Migrate
+        run: docker compose run --rm django python manage.py migrate
+
       - name: Start the stack
         run: |
           docker compose up -d --wait firma-sandbox
           docker compose up -d django celeryworker firma-sandbox-worker mailpit gotenberg
 
-      - name: Migrate and switch the case types to the advanced signature
-        run: |
-          docker compose run --rm django python manage.py migrate
-          docker compose run --rm django python manage.py seed_demo_firma_avanzada
+      - name: Switch the case types to the advanced signature
+        run: docker compose run --rm django python manage.py seed_demo_firma_avanzada
 
       - name: Sign end to end
         run: docker compose run --rm django pytest -o addopts="" -p no:django -m e2e e2e
