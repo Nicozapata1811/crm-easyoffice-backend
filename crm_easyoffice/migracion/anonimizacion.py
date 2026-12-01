@@ -190,16 +190,25 @@ CONSERVADOS = {
 # The contract types keep only the client's choices (plan, branch, date). A
 # type with its own form (PLT-03 …) also keeps what identifies a vehicle or a
 # place: its form module lists those paths (CLAVES_SENSIBLES) and
-# _datos_de_tramites replaces them. The column is still searched afterwards.
-REVISADOS = {"tramites.Tramite": {"datos"}}
+# _datos_de_tramites replaces them, and every value of datos_reservados (a
+# bank account number). Both columns are still searched afterwards.
+REVISADOS = {"tramites.Tramite": {"datos", "datos_reservados"}}
 
-# How each kind of sensitive case value is replaced; the case id keeps them
-# distinct. The plate and the VIN keep a valid shape.
+# How each kind of sensitive case value is replaced, from the case id and
+# the original; the id keeps them distinct. The plate and the VIN keep a
+# valid shape, and a RUT becomes the same generated RUT in every table.
 DATOS_GENERADOS = {
-    "direccion": lambda pk: f"Calle Anonima {pk:04d}",
-    "patente": lambda pk: f"ZZ{pk % 10000:04d}",
-    "vin": lambda pk: f"ANON{pk:013d}",
-    "texto": lambda pk: TEXTO_FIJO,
+    "direccion": lambda copia, pk, original: f"Calle Anonima {pk:04d}",
+    "patente": lambda copia, pk, original: f"ZZ{pk % 10000:04d}",
+    "vin": lambda copia, pk, original: f"ANON{pk:013d}",
+    "texto": lambda copia, pk, original: TEXTO_FIJO,
+    "nombre": lambda copia, pk, original: f"Persona Anonima {pk:04d}",
+    "razon_social": lambda copia, pk, original: f"Empresa Anonima {pk:04d} SpA",
+    "rut": lambda copia, pk, original: copia.rut(original),
+    "correo": lambda copia, pk, original: f"aviso{pk:04d}@example.test",
+    # A place may equal a person's comuna or region, which are anonymised.
+    "comuna": lambda copia, pk, original: f"Comuna Anonima {pk:04d}",
+    "region": lambda copia, pk, original: f"Region Anonima {pk:04d}",
 }
 
 VACIADOS = (
@@ -566,10 +575,23 @@ def _documentos(copia: _Copia, imagenes: dict[str, str]) -> int:
     return len(documentos)
 
 
-def _datos_de_tramites(copia: _Copia) -> None:
-    """Replace what a case's own data says about a vehicle, a place or in free text.
+def _nodos(nodo: Any, padres: list[str]) -> Iterator[dict[str, Any]]:
+    """The dicts a dotted path reaches; a list on the way means each item."""
+    if isinstance(nodo, list):
+        for hijo in nodo:
+            yield from _nodos(hijo, padres)
+    elif isinstance(nodo, dict):
+        if not padres:
+            yield nodo
+        else:
+            yield from _nodos(nodo.get(padres[0]), padres[1:])
 
-    People are not in ``datos``: a case names them by id.
+
+def _datos_de_tramites(copia: _Copia) -> None:
+    """Replace what a case's own data says about a thing, a place or a third party.
+
+    The parties are not in ``datos``: a case names them by id. Someone a
+    document only names (an agent, an incoming representative) is.
     """
     for tramite in Tramite.objects.select_related("tipo").order_by("pk"):
         formulario = formulario_de(tramite.tipo)
@@ -578,15 +600,22 @@ def _datos_de_tramites(copia: _Copia) -> None:
         datos = copy.deepcopy(tramite.datos)
         for ruta, clase in formulario.CLAVES_SENSIBLES.items():
             *padres, hoja = ruta.split(".")
-            nodo = datos
-            for padre in padres:
-                nodo = nodo.get(padre) or {}
-            if nodo.get(hoja):
-                nodo[hoja] = copia.registrar(
-                    str(nodo[hoja]),
-                    DATOS_GENERADOS[clase](tramite.pk),
-                )
-        Tramite.objects.filter(pk=tramite.pk).update(datos=datos)
+            for nodo in _nodos(datos, padres):
+                if nodo.get(hoja):
+                    original = str(nodo[hoja])
+                    nodo[hoja] = copia.registrar(
+                        original,
+                        DATOS_GENERADOS[clase](copia, tramite.pk, original),
+                    )
+        # Reserved data (a bank account number): every value is replaced.
+        reservados = {
+            clave: copia.registrar(str(valor), f"{tramite.pk:010d}") if valor else valor
+            for clave, valor in tramite.datos_reservados.items()
+        }
+        Tramite.objects.filter(pk=tramite.pk).update(
+            datos=datos,
+            datos_reservados=reservados,
+        )
 
 
 def _cerrar_abiertos() -> None:

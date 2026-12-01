@@ -155,9 +155,17 @@ class PaymentProvider(ABC): ...
 - **Signature.** Provider is `tufirma.digital`. Credentials are **not available
   yet** (TA-07) and are being requested by the company.
   - **Level per case type.** `TipoTramite.configuracion["firma"]["nivel"]` is
-    `asistida` (default, tramites 0006: the executive uploads the signed PDF)
-    or `avanzada`. `firma.firmantes` optionally orders the roles, and may add
-    `representante_emisor`, Easy Office's representative.
+    `avanzada` (every type since tramites 0012: the document goes to the
+    signature provider, locally and in staging the test PSC, with codes and
+    links in Mailpit) or `asistida` (the executive uploads the signed PDF;
+    types without the key, tramites 0006). `firma.firmantes` optionally
+    orders the roles, and may add `representante_emisor`, Easy Office's
+    representative. Contract types (PLT-01, PLT-02) sign in the demo order
+    `cliente_representante`, `representante_emisor`, `autorizante`
+    (ASSUMPTION, RN-39); PLT-03 … keep their own parties. Every signer must
+    be in the test PSC's fictitious registry (`registrar_identidad`). Tests
+    of the assisted upload use the `firma_asistida` fixture. Production has
+    no real provider yet (TA-07): it needs one before going live.
   - **Provider.** `SIGNATURE_PROVIDER=http|simulated` (`integrations/signature/registry.py`).
     `http.py` (`HttpSignatureProvider`) talks to any provider over HTTP;
     every provider-specific name sits in its mapping section, so tufirma is a
@@ -455,7 +463,7 @@ Tests use the simulated converter.
     (a case and its dated history), `ventas.tests.factories.venta_pagada`
     and `documentos.tests.factories.documento_generado` (a row on the seeded
     PLT-01 v1, no file rendered). A query-count test keeps the dashboard at
-    a fixed number of queries. The whole suite has 980 tests (firma_sandbox/ has its own 64).
+    a fixed number of queries. The whole suite has 1033 tests (firma_sandbox/ has its own 64).
 
 - **Sales** (`ventas/`): `Servicio` (admin-edited, example prices with
   `precio_confirmado=False`), `CicloPago` (único … anual, HU-23), `Venta`,
@@ -475,13 +483,18 @@ Tests use the simulated converter.
     portal flags: `se_vende_en_portal` (bookable online; a constraint stops
     it without a price) and `visible_en_portal` (a card on the landing).
     `/api/portal/servicios/` lists active services that are either, with
-    both flags, ordered by `orden`. Purchases accept only bookable ones.
+    both flags, ordered by `orden`, each with `precio_total` (the list price
+    with VAT, what the client pays, from `desglosar`; null without a price),
+    which the landing shows. Purchases accept only bookable ones.
     Firma electrónica avanzada is bookable but hidden (an add-on charged in
     the domicile flow); `0010_seed_servicios_visibles` adds bodega, arriendo
     de vehículo, arriendo de estacionamiento, acuerdo de accionistas and
     poder simple as visible, not bookable, with no price (assumption; their
     descriptions are ours and edited in the admin); `0013_seed_planes_bodega`
-    then makes the bodega bookable by plan (see the warehouse case below).
+    then makes the bodega bookable by plan (see the warehouse case below),
+    and 0018–0021 price and sell the three documents (VAT below).
+    `0022_quitar_poder_simple` hides the poder simple's card (its template
+    has not arrived); the row stays, to be shown again from the admin.
     `precio_incluye_iva` records
     how each price reads while the VAT question is open (RN-44 vs the
     template's "más I.V.A."); every price stays unconfirmed until then.
@@ -490,8 +503,12 @@ Tests use the simulated converter.
     `iva`; `total`, `subtotal` and `precio_unitario` are what is charged.
     A price that includes VAT is charged unchanged (domicile, warehouse,
     signature); a net one ("más IVA", `precio_incluye_iva` false) is charged
-    with its VAT. Arriendo de vehículo has a fictitious list price of 30.000
-    net (ventas 0018), not bookable from the catalogue: only its case sells it.
+    with its VAT. Arriendo de vehículo (30.000, ventas 0018), acuerdo de
+    accionistas (50.000, ventas 0019) and arriendo de estacionamiento (30.000,
+    ventas 0020) have fictitious net list prices. They are sold online
+    (`se_vende_en_portal`, ventas 0021): the catalogue card opens the
+    document's form in the portal, and the client pays the sale its case
+    creates.
   - Plans (`PlanServicio`, HU-24): the portal sells domicilio tributario as
     plan anual (12 months, 59.990, signature included) or semestral (6 months,
     39.990, the firma service charged on top, 5.000), from Easy Office's
@@ -553,8 +570,9 @@ Tests use the simulated converter.
     - The client sees a backoffice case read-only in the portal.
     - Assumptions are listed in `docs/variation-points.md`.
   - **Vehicle lease (PLT-03, tramites 0007)**, type `arriendo-vehiculo`,
-    `canales: ["backoffice"]`, company clients. A person leases their own
-    vehicle to their company; Easy Office is not a party (OB-06).
+    `canales: ["portal", "backoffice"]` (tramites 0011, also for PLT-04 and
+    PLT-05), company clients. A person leases their own vehicle to their
+    company; Easy Office is not a party (OB-06).
     - `contrato: false`: **no `Contrato`, no folio, no lines.** The case, its
       sale and its document are the record; files are named by the case number
       (`tramites.services.referencia`). The "start date passed" rule does not
@@ -565,15 +583,22 @@ Tests use the simulated converter.
       if the client's, otherwise reused unchanged, filling only empty fields
       and refusing different ones), the vehicle (plate and VIN validated) and
       the lease terms. `Tramite.datos` keeps people by id, never copied.
-    - Flow: iniciado → revision_borrador → the executive confirms (RN-13) →
-      one `Venta` of the catalogue service at list price plus VAT
-      (`precio: "lista"`, `requiere_pago: ["backoffice"]`) → pago → the
-      client pays in the portal (`accion_cliente: "pagar"`) → firma →
-      completado. A client without a portal account stays in pago
+    - Flow: iniciado → revision_borrador → the client (portal) or the
+      executive (backoffice, RN-13) confirms → one `Venta` of the catalogue
+      service at list price plus VAT (`precio: "lista"`, `requiere_pago:
+      true`, both channels) → pago → the client pays in the portal
+      (`accion_cliente: "pagar"`) → firma → completado. A backoffice case
+      whose client has no portal account stays in pago
       (`cliente.tiene_cuenta_portal`); there is no manual "paid".
+    - Portal: the client files the same form. People are never looked up
+      (the `personas/` endpoint is staff-only), and a RUT that belongs to
+      someone the client may not change gets one generic message, so the
+      portal never reveals who is on record. Errors inside a list keep
+      their row (`accionistas: [{}, {rut: …}]`).
     - Signers: `arrendador`, then `cliente_representante` (`firma.firmantes`).
       `Firmante.Rol` also has `arrendatario` and `accionista`; a role may
-      have several signers. `seed_demo_firma_avanzada` changes only the level
+      have several signers. Signed with the advanced signature (tramites
+      0012); `seed_demo_firma_avanzada` changes only the level
       of these types.
     - API: `tipos/` adds `tipos_cliente` and `formulario` (the template code
       of the type's own form, or null); `formulario/` adds `formulario` and
@@ -585,11 +610,54 @@ Tests use the simulated converter.
     - `manage.py seed_demo_documentos` (DEBUG or `--force`, never production
       settings) starts one demo case per such document for the first demo
       portal client.
+  - **Shareholders' agreement (PLT-05, tramites 0008)**, type
+    `acuerdo-accionistas`: the same kind of case as PLT-03 (`contrato: false`,
+    backoffice, company clients, list price plus VAT, fictitious 50.000 net,
+    ventas 0019).
+    - Its form is `tramites/formularios/plt05.py`: city, date, one or more
+      shareholders (`Persona` with civil data, shares and capital), one or
+      more articles and the agent. `ARTICULOS` lists the article kinds
+      (`representante`, `razon_social`, `nombre_fantasia`); a new one is an
+      entry there plus its paragraph in `conversion/plt05.py`. Removing a
+      shareholder and adjusting the capital have no text from Easy Office and
+      are not offered.
+    - The template repeats the shareholder passage, the closing sentence and
+      the signature line per shareholder, and prints only the chosen articles,
+      in the chosen order, numbered from 1.
+    - Every shareholder signs (`accionista`, several signers of one role).
+    - The agent and an incoming representative are name and RUT in
+      `Tramite.datos`, not `Persona` rows; anonymisation replaces them.
+  - **Parking-space lease (PLT-04, tramites 0010)**, type
+    `arriendo-estacionamiento`: as PLT-03, but for **person** clients, the
+    lessee (`tipos_cliente: ["persona"]`, ASSUMPTION); fictitious 30.000 net
+    (ventas 0020).
+    - Its form is `tramites/formularios/plt04.py`: date, the lessor and the
+      lessee (the client's own person, whose RUT must be the client's), the
+      apartment and its registration, the space, the rent, the lessor's bank
+      account and the terms.
+    - The template has only blanks: `conversion/plt04.BLANCOS` maps the 36 of
+      them in order. The mapping is an ASSUMPTION until the filled example
+      arrives; `docs/variation-points.md` lists it.
+    - **The account number is reserved.** It lives in
+      `Tramite.datos_reservados` (tramites 0009), never in `datos`; the audit
+      trigger masks that column as `***` (`Auditada.enmascarar`, core 0011);
+      it is never logged; the portal never returns it (its `formulario`
+      leaves it blank, `valores(con_reservados=False)`, and the client types
+      it again to edit); `resumen` shows only its last four digits; only the
+      backoffice edit payload (`formulario`) carries it. It is printed, so it is in the document's snapshot, which the
+      audit log never stores and anonymisation replaces. A form module returns
+      it under `reservados` from `guardar`.
+    - Signers: `arrendador`, then `arrendatario`.
+    - `seed_demo_documentos` starts it for a demo person client the test PSC
+      knows (no portal account).
   - Portal API for types sold by plan: `GET /api/portal/tramites/formulario/?tipo=`
     (`nombre`, plans, properties per role, pre-fill, plain reason),
     `POST /api/portal/tramites/` (`tipo`, section A, `plan`, `sucursal`,
     `bodega`, `fecha_inicio`) and `PUT /api/portal/tramites/{id}/`; confirm,
-    new date and payment use the existing case and sale endpoints.
+    new date and payment use the existing case and sale endpoints. For a
+    type with its own form (PLT-03 …), `formulario/` adds `formulario` (the
+    template code) and `precio`, `POST`/`PUT` take that form's body, and
+    cases carry `formulario` (the client's copy, reserved data blank).
   - Backoffice API for it:
     - `GET /api/tramites/tipos/?canal=backoffice`;
     - `GET /api/tramites/formulario/?tipo=&cliente=` (`iniciar_tramite`;
@@ -637,8 +705,9 @@ Tests use the simulated converter.
   - `core/auditoria/registro.py` is the one place that says what is audited
     (`AUDITADAS`; `RELACIONES` for role and permission rows, stored by name),
     what is left out on purpose (`NO_AUDITADAS`) and which fields are never
-    stored (`EXCLUIDOS_GLOBAL`, per-table `excluir`; `password` is masked as
-    `***`). MFA authenticators and API tokens are audited without their
+    stored (`EXCLUIDOS_GLOBAL`, per-table `excluir`; `password` and each
+    table's `enmascarar` columns are masked as `***`, e.g.
+    `tramites_tramite.datos_reservados`). MFA authenticators and API tokens are audited without their
     secrets (core 0009), so a token's entries have no `registro_id`: its key
     is its primary key. A test fails when a model is in neither list, another
     when the triggers in the database differ from the module, and another when
@@ -807,7 +876,8 @@ Done:
   backoffice, with the variation points for the engine in
   `docs/variation-points.md`;
 - the advanced signature through an HTTP provider, end to end against the
-  test PSC (`firma_sandbox/`, IN-01), `asistida` by default.
+  test PSC (`firma_sandbox/`, IN-01), the default for every case type
+  (tramites 0012).
 
 Still to build: user management (HU-02). The audit log (HU-30, HU-31) and the
 expiry alerts (HU-42, HU-53) are done.

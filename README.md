@@ -742,11 +742,18 @@ automáticas.
 
 Cada tipo de trámite dice cómo se firma en `configuracion["firma"]`:
 
-- `nivel`: `asistida`, por defecto (el ejecutivo sube el PDF firmado), o
-  `avanzada` (el documento va al proveedor);
+- `nivel`: `avanzada` (el documento va al proveedor) o `asistida` (el
+  ejecutivo sube el PDF firmado);
 - `firmantes`: opcional, los roles en orden.
 
-La migración `tramites 0006` deja ambos tipos en `asistida`.
+La migración `tramites 0012` deja **todos** los tipos en `avanzada`: en local y
+en staging, todos los contratos y documentos se firman con el PSC de pruebas,
+y los códigos y enlaces llegan a Mailpit. Los contratos (domicilio y bodega)
+firman en el orden de la demostración; los documentos sin contrato
+(arriendo de vehículo, de estacionamiento y acuerdo de accionistas), solo sus
+partes. Cada firmante tiene que estar en el registro civil ficticio del PSC
+(los de la demostración ya están; otro se agrega con `registrar_identidad`).
+Producción todavía no tiene un proveedor real (TA-07).
 
 Para firmar con el PSC de pruebas:
 
@@ -756,9 +763,11 @@ docker compose -f docker-compose.local.yml up -d
 docker compose -f docker-compose.local.yml run --rm django python manage.py seed_demo_firma_avanzada
 ```
 
-`seed_demo_firma_avanzada` pasa ambos tipos a `avanzada`, con la firma en este
-orden: representante del cliente, representante de Easy Office, autorizante.
-Es un supuesto. `--asistida` los devuelve a la firma asistida.
+`seed_demo_firma_avanzada` carga las sucursales, las bodegas y el
+representante de Easy Office de la demostración, y deja los tipos en
+`avanzada`, con los contratos en este orden: representante del cliente,
+representante de Easy Office, autorizante. Es un supuesto. `--asistida` los
+devuelve a la firma asistida.
 
 En un trámite de bodega iniciado en el backoffice:
 

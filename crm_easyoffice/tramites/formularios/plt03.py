@@ -52,6 +52,7 @@ CLAVES_SENSIBLES = {
     "vehiculo.patente": "patente",
     "vehiculo.vin": "vin",
     "medio_pago_otro": "texto",
+    "comuna": "comuna",
 }
 # The rest of ``datos``: record ids, choices, dates, amounts and the
 # vehicle's make. A test fails when a path is in neither.
@@ -59,7 +60,6 @@ CLAVES_CONSERVADAS = {
     "personas",
     "arrendador",
     "representante",
-    "comuna",
     "fecha",
     "vehiculo.marca",
     "vehiculo.modelo",
@@ -215,7 +215,7 @@ def prefill(cliente: Cliente) -> dict[str, Any]:
     return datos
 
 
-def valores(tramite: Tramite) -> dict[str, Any]:
+def valores(tramite: Tramite, *, con_reservados: bool = True) -> dict[str, Any]:
     """A saved case as the form's payload, with its people as on record now."""
     datos = tramite.datos
     actuales = datos_contratante(tramite.cliente)

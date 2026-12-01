@@ -12,6 +12,8 @@ from django.core.management.base import CommandError
 
 from crm_easyoffice.clientes.models import TipoCliente
 from crm_easyoffice.clientes.services import registrar_cuenta_cliente
+from crm_easyoffice.clientes.tests.factories import ClienteFactory
+from crm_easyoffice.clientes.tests.factories import PersonaFactory
 from crm_easyoffice.core.validators import validate_rut
 from crm_easyoffice.tramites.management.commands import seed_demo_documentos as seed
 from crm_easyoffice.tramites.models import Tramite
@@ -49,13 +51,51 @@ def test_it_starts_one_case_per_document_once(
         with django_capture_on_commit_callbacks(execute=True):
             call_command("seed_demo_documentos", force=True)
 
-    casos = Tramite.objects.filter(cliente=cliente_demo)
+    casos = list(Tramite.objects.filter(cliente=cliente_demo))
     assert sorted(c.tipo.codigo for c in casos) == sorted(seed.DEMOS)
-    for caso in casos:
+    de_persona = list(
+        Tramite.objects.filter(cliente__persona__rut=seed.PERSONA_DEMO["rut"]),
+    )
+    assert sorted(c.tipo.codigo for c in de_persona) == sorted(seed.DEMOS_PERSONA)
+    for caso in [*casos, *de_persona]:
         assert (caso.estado, caso.motivo.codigo) == ("pendiente", "revision_borrador")
         assert caso.documentos.count() == 1
 
 
+def test_a_demo_person_already_on_record_is_used_as_recorded(
+    cliente_demo,
+    django_capture_on_commit_callbacks,
+):
+    """Another client's demo case may have created a demo person first."""
+    otro = ClienteFactory.create(
+        persona=PersonaFactory.create(
+            rut="90000304-8",
+            nombres="Representante",
+            apellido_paterno="Demo",
+            apellido_materno="4",
+            domicilio="Calle Ya Registrada 1",
+            comuna="Providencia",
+        ),
+    )
+
+    with django_capture_on_commit_callbacks(execute=True):
+        call_command("seed_demo_documentos", force=True)
+
+    otro.persona.refresh_from_db()
+    assert otro.persona.domicilio == "Calle Ya Registrada 1"
+    acuerdo = Tramite.objects.get(
+        cliente=cliente_demo,
+        tipo__codigo="acuerdo-accionistas",
+    )
+    assert acuerdo.datos["personas"][0] == otro.persona.pk
+    assert acuerdo.documentos.count() == 1
+
+
 def test_its_ruts_are_fictitious_and_valid():
-    for rut in (seed.RUT_CLIENTE, seed.REPRESENTANTE["rut"], seed.ARRENDADOR["rut"]):
+    for rut in (
+        seed.RUT_CLIENTE,
+        seed.REPRESENTANTE["rut"],
+        seed.ARRENDADOR["rut"],
+        seed.PERSONA_DEMO["rut"],
+    ):
         validate_rut(rut)

@@ -25,15 +25,25 @@ ENMASCARADOS = ("password",)
 
 @dataclass(frozen=True)
 class Auditada:
-    """A table whose row changes are recorded under ``entidad``."""
+    """A table whose row changes are recorded under ``entidad``.
+
+    ``excluir`` columns are never stored; ``enmascarar`` ones are stored as
+    "***" when set or changed, so the log says that they changed, never to
+    what.
+    """
 
     tabla: str
     entidad: str
     excluir: tuple[str, ...] = ()
+    enmascarar: tuple[str, ...] = ()
 
     @property
     def excluidos(self) -> tuple[str, ...]:
         return (*EXCLUIDOS_GLOBAL, *self.excluir)
+
+    @property
+    def enmascarados(self) -> tuple[str, ...]:
+        return (*ENMASCARADOS, *self.enmascarar)
 
 
 @dataclass(frozen=True)
@@ -69,7 +79,8 @@ AUDITADAS = (
     Auditada("contratos_alertavencimiento", "contratos.alertavencimiento"),
     Auditada("tramites_tipotramite", "tramites.tipotramite"),
     Auditada("tramites_motivopendiente", "tramites.motivopendiente"),
-    Auditada("tramites_tramite", "tramites.tramite"),
+    # The lessor's bank account (PLT-04) is in datos_reservados.
+    Auditada("tramites_tramite", "tramites.tramite", enmascarar=("datos_reservados",)),
     Auditada("documentos_plantilladocumento", "documentos.plantilladocumento"),
     Auditada("documentos_versionplantilla", "documentos.versionplantilla"),
     # The snapshot is a frozen copy of personal data that the document row

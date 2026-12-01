@@ -19,10 +19,16 @@ ORIGEN_PLT02 = CARPETA / "PLT-02_origen.docx"
 PLANTILLA_PLT02 = CARPETA / "PLT-02_v1.docx"
 ORIGEN_PLT03 = CARPETA / "PLT-03_origen.docx"
 PLANTILLA_PLT03 = CARPETA / "PLT-03_v1.docx"
+ORIGEN_PLT04 = CARPETA / "PLT-04_origen.docx"
+PLANTILLA_PLT04 = CARPETA / "PLT-04_v1.docx"
+ORIGEN_PLT05 = CARPETA / "PLT-05_origen.docx"
+PLANTILLA_PLT05 = CARPETA / "PLT-05_v1.docx"
 
 # The converted file each seeded template's version 1 loads.
 PLANTILLAS = {
     "PLT-01": PLANTILLA_PLT01,
     "PLT-02": PLANTILLA_PLT02,
     "PLT-03": PLANTILLA_PLT03,
+    "PLT-04": PLANTILLA_PLT04,
+    "PLT-05": PLANTILLA_PLT05,
 }

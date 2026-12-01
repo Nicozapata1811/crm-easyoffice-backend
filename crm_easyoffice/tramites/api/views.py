@@ -75,6 +75,11 @@ REPRESENTANTE_NO_DISPONIBLE = _(
     "We cannot use this representative's RUT. Please contact Easy Office.",
 )
 FECHA_VENCIDA = _("The start date has passed: choose a new one.")
+# What a client reads when a party's RUT is someone else's record: never which
+# data differs, as for the representative.
+PERSONA_NO_DISPONIBLE = (
+    "No podemos usar este RUT con estos datos. Escríbenos y te ayudamos."
+)
 
 
 class PuedeGestionarTramites(BasePermission):
@@ -156,6 +161,15 @@ def _con_tramite(queryset: QuerySet[Tramite]) -> QuerySet[Tramite]:
     )
 
 
+def _anidado(ruta: str, errores: dict) -> dict:
+    """``accionistas.1`` and its errors as DRF nests them: a list per index."""
+    clave, _, resto = ruta.partition(".")
+    if not resto:
+        return {clave: errores}
+    indice = int(resto)
+    return {clave: [{} for _ in range(indice)] + [errores]}
+
+
 def _conflicto(detalle: str, codigo: str) -> Response:
     return Response(
         {"detail": detalle, "codigo": codigo},
@@ -179,8 +193,12 @@ def _responder(
             {"representante": {"rut": [REPRESENTANTE_NO_DISPONIBLE]}},
         ) from None
     except DatosDePersonaError as error:
+        if serializer is not TramiteBackofficeSerializer:
+            raise ValidationError(
+                _anidado(error.bloque, {"rut": [PERSONA_NO_DISPONIBLE]}),
+            ) from None
         raise ValidationError(
-            {error.bloque: {campo: [OTROS_DATOS] for campo in error.campos}},
+            _anidado(error.bloque, {campo: [OTROS_DATOS] for campo in error.campos}),
         ) from None
     except TramiteNoDisponibleError as error:
         respuesta = _conflicto(NO_DISPONIBLE, "no_disponible")
@@ -250,11 +268,22 @@ class TramitePortalViewSet(ListModelMixin, RetrieveModelMixin, GenericViewSet):
         responses={201: TramiteSerializer},
     )
     def create(self, request: Request) -> Response:
-        """File a request for a type sold online (e.g. the bodega, PLT-02)."""
-        serializer = SolicitudPortalSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        datos = dict(serializer.validated_data)
-        tipo = _tipo_activo(datos.pop("tipo"))
+        """File a request for a type sold online (the bodega, PLT-02 …).
+
+        A type with its own form (PLT-03 …) is validated by that form; its
+        body is the form's, plus ``tipo``.
+        """
+        propio = _formulario_propio(request.data.get("tipo"))
+        if propio is not None:
+            tipo = _tipo_activo(request.data.get("tipo", ""))
+            serializer = propio.Serializer(data=request.data)
+            serializer.is_valid(raise_exception=True)
+            datos = dict(serializer.validated_data)
+        else:
+            serializer = SolicitudPortalSerializer(data=request.data)
+            serializer.is_valid(raise_exception=True)
+            datos = dict(serializer.validated_data)
+            tipo = _tipo_activo(datos.pop("tipo"))
         return _responder(
             lambda: iniciar_tramite(
                 tipo,
@@ -270,7 +299,10 @@ class TramitePortalViewSet(ListModelMixin, RetrieveModelMixin, GenericViewSet):
     def update(self, request: Request, pk: str | None = None) -> Response:
         """Change a request before it is paid; its document is generated again."""
         tramite = self.get_object()
-        serializer = EdicionBackofficeSerializer(data=request.data)
+        propio = formulario_de(tramite.tipo)
+        serializer = (propio.Serializer if propio else EdicionBackofficeSerializer)(
+            data=request.data,
+        )
         serializer.is_valid(raise_exception=True)
         return _responder(
             lambda: actualizar_tramite(

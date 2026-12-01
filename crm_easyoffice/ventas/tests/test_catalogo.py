@@ -28,6 +28,9 @@ pytestmark = pytest.mark.django_db
 catalogo = importlib.import_module(
     "crm_easyoffice.ventas.migrations.0007_seed_catalogo_formulario",
 )
+quitar_poder_simple = importlib.import_module(
+    "crm_easyoffice.ventas.migrations.0022_quitar_poder_simple",
+)
 
 # The form's text, typed again here so a change to the seed is caught.
 DOMICILIO = (
@@ -191,7 +194,11 @@ PROXIMAMENTE = [
 
 
 # Priced later for their own case flow (ventas 0018): fictitious, net.
-CON_PRECIO_FICTICIO = {"arriendo-vehiculo": 30000}
+CON_PRECIO_FICTICIO = {
+    "arriendo-vehiculo": 30000,
+    "acuerdo-accionistas": 50000,
+    "arriendo-estacionamiento": 30000,
+}
 
 
 class TestSeedVisibles:
@@ -199,8 +206,10 @@ class TestSeedVisibles:
     def test_seed_adds_visible_services_not_sold_online(self, codigo):
         cargado = servicio(codigo)
 
-        assert cargado.visible_en_portal is True
-        assert cargado.se_vende_en_portal is False
+        # The poder simple was hidden later (ventas 0022).
+        assert cargado.visible_en_portal is (codigo != "poder-simple")
+        # Sold online once they have a price and a request flow (ventas 0021).
+        assert cargado.se_vende_en_portal is (codigo in CON_PRECIO_FICTICIO)
         assert cargado.activo is True
         assert cargado.precio_base == CON_PRECIO_FICTICIO.get(codigo)
         assert cargado.precio_incluye_iva is (codigo not in CON_PRECIO_FICTICIO)
@@ -293,13 +302,31 @@ class TestVisibilidad:
 
         por_codigo = {fila["codigo"]: fila for fila in response.data}
         assert por_codigo["arriendo-vehiculo"]["visible_en_portal"] is True
-        assert por_codigo["arriendo-vehiculo"]["se_vende_en_portal"] is False
+        assert por_codigo["arriendo-vehiculo"]["se_vende_en_portal"] is True
         assert por_codigo["arriendo-vehiculo"]["precio_base"] == "30000"
         assert por_codigo["arriendo-vehiculo"]["precio_incluye_iva"] is False
-        assert por_codigo["poder-simple"]["precio_base"] is None
+        assert "poder-simple" not in por_codigo
         assert por_codigo["bodega"]["se_vende_en_portal"] is True
         assert por_codigo["domicilio-tributario"]["se_vende_en_portal"] is True
         assert por_codigo["firma-electronica-avanzada"]["visible_en_portal"] is False
+
+    def test_payload_gives_the_price_with_vat_the_client_pays(self):
+        sin_precio = ServicioFactory.create(
+            codigo="sin-precio",
+            precio_base=None,
+            visible_en_portal=True,
+            se_vende_en_portal=False,
+        )
+
+        response = APIClient().get(reverse("portal:servicio-list"))
+
+        por_codigo = {fila["codigo"]: fila for fila in response.data}
+        # A net price adds 19 %; a price that includes VAT stays as it is.
+        assert por_codigo["arriendo-vehiculo"]["precio_total"] == "35700"
+        assert por_codigo["acuerdo-accionistas"]["precio_total"] == "59500"
+        domicilio = por_codigo["domicilio-tributario"]
+        assert domicilio["precio_total"] == domicilio["precio_base"]
+        assert por_codigo[sin_precio.codigo]["precio_total"] is None
 
     def test_payload_excludes_inactive_and_internal_services(self):
         ServicioFactory.create(codigo="inactivo", visible_en_portal=True, activo=False)
@@ -315,7 +342,7 @@ class TestVisibilidad:
         assert codigos.isdisjoint({"inactivo", "interno"})
 
     def test_payload_follows_the_admin_order(self):
-        Servicio.objects.filter(codigo="poder-simple").update(orden=1)
+        Servicio.objects.filter(codigo="acuerdo-accionistas").update(orden=1)
 
         response = APIClient().get(reverse("portal:servicio-list"))
 
@@ -323,21 +350,25 @@ class TestVisibilidad:
             fila["codigo"] for fila in response.data if fila["visible_en_portal"]
         ]
         assert visibles_en_orden == [
-            "poder-simple",
+            "acuerdo-accionistas",
             "domicilio-tributario",
             "bodega",
             "arriendo-vehiculo",
             "arriendo-estacionamiento",
-            "acuerdo-accionistas",
         ]
 
     def test_cannot_buy_a_visible_service_not_sold_online(self):
+        ServicioFactory.create(
+            codigo="proximamente",
+            visible_en_portal=True,
+            se_vende_en_portal=False,
+        )
         api_client = APIClient()
         api_client.force_authenticate(CuentaClienteFactory.create().user)
 
         response = api_client.post(
             reverse("portal:venta-list"),
-            {"items": [{"servicio": "poder-simple", "cantidad": 1}]},
+            {"items": [{"servicio": "proximamente", "cantidad": 1}]},
             format="json",
         )
 
@@ -354,3 +385,21 @@ class TestVisibilidad:
         )
 
         assert response.status_code == HTTPStatus.CREATED
+
+
+class TestPoderSimpleOculto:
+    def test_poder_simple_is_hidden_but_kept(self):
+        poder = servicio("poder-simple")
+
+        assert poder.visible_en_portal is False
+        assert poder.se_vende_en_portal is False
+        assert poder.activo is True
+
+    def test_reverse_shows_it_again(self):
+        quitar_poder_simple.mostrar(apps, None)
+
+        assert servicio("poder-simple").visible_en_portal is True
+
+        quitar_poder_simple.ocultar(apps, None)
+
+        assert servicio("poder-simple").visible_en_portal is False

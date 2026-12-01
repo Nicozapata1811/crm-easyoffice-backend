@@ -63,6 +63,7 @@ def iniciar(client, cliente, inmuebles, django_capture_on_commit_callbacks, **ex
         )
 
 
+@pytest.mark.usefixtures("firma_asistida")
 @pytest.mark.parametrize("rol", [roles.EJECUTIVO, roles.ADMINISTRADOR])
 def test_an_executive_runs_the_case_from_start_to_signature(
     rol,
@@ -172,6 +173,18 @@ def test_the_startable_types_are_listed():
     respuesta = staff(roles.EJECUTIVO).get(TIPOS)
 
     assert respuesta.json() == [
+        {
+            "codigo": "acuerdo-accionistas",
+            "nombre": "Acuerdo de accionistas",
+            "tipos_cliente": ["empresa"],
+            "formulario": "PLT-05",
+        },
+        {
+            "codigo": "arriendo-estacionamiento",
+            "nombre": "Arriendo de estacionamiento",
+            "tipos_cliente": ["persona"],
+            "formulario": "PLT-04",
+        },
         {
             "codigo": "arriendo-vehiculo",
             "nombre": "Arriendo de vehículo",

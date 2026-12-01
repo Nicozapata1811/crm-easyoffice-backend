@@ -52,6 +52,12 @@ from crm_easyoffice.migracion.anonimizacion import verificar
 from crm_easyoffice.tramites.formularios import FORMULARIOS
 from crm_easyoffice.tramites.models import EventoTramite
 from crm_easyoffice.tramites.models import Tramite
+from crm_easyoffice.tramites.services import iniciar_tramite
+from crm_easyoffice.tramites.services import tipo_tramite
+from crm_easyoffice.tramites.tests.factories import CUENTA_FICTICIA
+from crm_easyoffice.tramites.tests.factories import TIPO_ESTACIONAMIENTO
+from crm_easyoffice.tramites.tests.factories import cliente_persona
+from crm_easyoffice.tramites.tests.factories import datos_estacionamiento
 from crm_easyoffice.tramites.tests.factories import preparar_domicilio
 from crm_easyoffice.tramites.tests.factories import tramite_con_historia
 from crm_easyoffice.users.tests.factories import UserFactory
@@ -502,10 +508,13 @@ def test_the_audit_logs_rows_never_leave_the_copy():
 
 
 def _rutas(nodo, prefijo: str = ""):
-    """Dotted paths of a case's ``datos``; a list counts as one value."""
+    """Dotted paths of a case's ``datos``; a list of dicts shares its items' paths."""
     if isinstance(nodo, dict):
         for clave, hijo in nodo.items():
             yield from _rutas(hijo, f"{prefijo}.{clave}" if prefijo else clave)
+    elif isinstance(nodo, list) and nodo and isinstance(nodo[0], dict):
+        for hijo in nodo:
+            yield from _rutas(hijo, prefijo)
     else:
         yield prefijo
 
@@ -535,8 +544,114 @@ def arriendo(django_capture_on_commit_callbacks) -> Tramite:
     return tramite
 
 
+@pytest.fixture
+def acuerdo(django_capture_on_commit_callbacks) -> Tramite:
+    """A shareholders'-agreement case (PLT-05) with every article."""
+    from crm_easyoffice.tramites.services import iniciar_tramite  # noqa: PLC0415
+    from crm_easyoffice.tramites.services import tipo_tramite  # noqa: PLC0415
+    from crm_easyoffice.tramites.tests.factories import TIPO_ACUERDO  # noqa: PLC0415
+    from crm_easyoffice.tramites.tests.factories import cliente_empresa  # noqa: PLC0415
+    from crm_easyoffice.tramites.tests.factories import datos_acuerdo  # noqa: PLC0415
+    from crm_easyoffice.tramites.tests.factories import payload_acuerdo  # noqa: PLC0415
+
+    cliente = cliente_empresa()
+    articulos = [
+        *payload_acuerdo(cliente)["articulos"],
+        {"tipo": "nombre_fantasia", "actual": "Marca Vieja", "nuevo": "Marca Nueva"},
+    ]
+    with django_capture_on_commit_callbacks(execute=True):
+        tramite = iniciar_tramite(
+            tipo_tramite(TIPO_ACUERDO),
+            cliente,
+            datos_acuerdo(cliente, articulos=articulos),
+            canal=Tramite.Canal.BACKOFFICE,
+        )
+    tramite.refresh_from_db()
+    return tramite
+
+
+@pytest.mark.usefixtures("es_la_copia")
+def test_a_shareholders_agreement_keeps_nothing_that_identifies_anyone(acuerdo):
+    originales = {
+        "Pedro Saliente Inventado",
+        "Marta Entrante Supuesta",
+        "Luis Mandatario Ficticio",
+        "Nueva Ficticia del Norte SpA",
+        "Marca Vieja",
+        "Marca Nueva",
+        "Valentina Paz",
+        acuerdo.datos["mandatario"]["rut"],
+        acuerdo.datos["articulos"][1]["entrante_rut"],
+    }
+
+    anonimizar()
+
+    acuerdo.refresh_from_db()
+    datos = acuerdo.datos
+    mandatario = datos["mandatario"]
+    validate_rut(mandatario["rut"])
+    validate_rut(datos["articulos"][1]["entrante_rut"])
+    assert mandatario["nombre"] == f"Persona Anonima {acuerdo.pk:04d}"
+    assert datos["articulos"][0]["nueva"] == f"Empresa Anonima {acuerdo.pk:04d} SpA"
+    # Ids, shares and the chosen articles stay, so the case still works.
+    assert [a["tipo"] for a in datos["articulos"]] == [
+        "razon_social",
+        "representante",
+        "nombre_fantasia",
+    ]
+    assert [a["acciones"] for a in datos["accionistas"]] == [600, 400]
+    assert Persona.objects.filter(pk__in=datos["personas"]).count() == 2  # noqa: PLR2004
+    assert verificar(originales) == []
+
+
+@pytest.fixture
+def estacionamiento(django_capture_on_commit_callbacks) -> Tramite:
+    """A parking-space lease case (PLT-04), with its reserved account number."""
+    cliente = cliente_persona()
+    with django_capture_on_commit_callbacks(execute=True):
+        tramite = iniciar_tramite(
+            tipo_tramite(TIPO_ESTACIONAMIENTO),
+            cliente,
+            datos_estacionamiento(cliente),
+            canal=Tramite.Canal.BACKOFFICE,
+        )
+    tramite.refresh_from_db()
+    return tramite
+
+
+@pytest.mark.usefixtures("es_la_copia")
+def test_a_parking_lease_keeps_no_account_number_or_address(estacionamiento):
+    originales = {
+        CUENTA_FICTICIA,
+        "Avenida Simulada 1500",
+        "pagos@persona-ficticia.example",
+        "Joaquín Ignacio",
+    }
+
+    anonimizar()
+
+    estacionamiento.refresh_from_db()
+    assert estacionamiento.datos_reservados == {
+        "cuenta_numero": f"{estacionamiento.pk:010d}",
+    }
+    datos = estacionamiento.datos
+    assert datos["inmueble"]["direccion"] == f"Calle Anonima {estacionamiento.pk:04d}"
+    assert (
+        datos["cuenta"]["correo_aviso"] == f"aviso{estacionamiento.pk:04d}@example.test"
+    )
+    # A document's snapshot prints the account too: snapshots are replaced
+    # whole, as test_a_snapshot_value_no_record_holds_is_replaced_and_searched
+    # shows. Here the template is not in storage, so no document exists.
+    assert verificar(originales) == []
+
+
 @pytest.mark.parametrize("plantilla", sorted(FORMULARIOS))
-def test_every_path_a_case_form_keeps_is_classified(plantilla, arriendo):
+def test_every_path_a_case_form_keeps_is_classified(
+    plantilla,
+    arriendo,
+    acuerdo,
+    estacionamiento,
+):
     formulario = FORMULARIOS[plantilla]
     casos = Tramite.objects.filter(tipo__configuracion__plantilla=plantilla)
     assert casos.exists(), f"add a fixture with a {plantilla} case"
@@ -545,6 +660,8 @@ def test_every_path_a_case_form_keeps_is_classified(plantilla, arriendo):
         rutas = set(_rutas(caso.datos))
         clasificadas = set(formulario.CLAVES_SENSIBLES) | formulario.CLAVES_CONSERVADAS
         assert rutas - clasificadas == set()
+        reservadas = getattr(formulario, "CLAVES_RESERVADAS", set())
+        assert set(caso.datos_reservados) - reservadas == set()
     assert not set(formulario.CLAVES_SENSIBLES) & formulario.CLAVES_CONSERVADAS
 
 

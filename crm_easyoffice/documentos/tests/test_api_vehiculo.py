@@ -176,7 +176,11 @@ class TestFormulario:
     def test_a_service_without_a_price_stops_the_case(self, ejecutivo, cliente):
         from crm_easyoffice.ventas.models import Servicio  # noqa: PLC0415
 
-        Servicio.objects.filter(codigo="arriendo-vehiculo").update(precio_base=None)
+        # A service sold online must keep a price (servicio_portal_con_precio).
+        Servicio.objects.filter(codigo="arriendo-vehiculo").update(
+            precio_base=None,
+            se_vende_en_portal=False,
+        )
 
         cuerpo = ejecutivo.get(
             FORMULARIO,
@@ -186,7 +190,7 @@ class TestFormulario:
         assert cuerpo["disponible"] is False
         assert "no tiene precio" in cuerpo["problemas"][0]
 
-    def test_it_is_not_started_from_the_portal(self):
+    def test_the_backoffice_type_list_is_staff_only(self):
         cuenta = CuentaClienteFactory.create(cliente=cliente_empresa())
 
         tipos = portal(cuenta).get(TIPOS, {"canal": "portal"})
@@ -316,6 +320,7 @@ class TestValidacion:
         assert ajena.comuna == "La Florida"
 
 
+@pytest.mark.usefixtures("firma_asistida")
 def test_the_case_runs_from_start_to_completed_with_the_assisted_upload(
     ejecutivo,
     cliente,
