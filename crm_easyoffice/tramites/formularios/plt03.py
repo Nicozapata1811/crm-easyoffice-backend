@@ -107,7 +107,8 @@ class VehiculoSerializer(serializers.Serializer):
     def validate_anio(self, valor: int) -> int:
         tope = timezone.localdate().year + 1
         if valor > tope:
-            raise serializers.ValidationError(f"El año no puede pasar de {tope}.")
+            msg = f"El año no puede pasar de {tope}."
+            raise serializers.ValidationError(msg)
         return valor
 
     def validate_vin(self, valor: str) -> str:
@@ -195,7 +196,7 @@ def medio_pago(datos: dict[str, Any]) -> str:
 def fecha_termino(datos: dict[str, Any]) -> date:
     """The lease's last day.
 
-    ASSUMPTION: pending validation with Easy Office. Start + term − 1 day,
+    ASSUMPTION: pending validation with Easy Office. Start + term - 1 day,
     as RN-37 sets for the service contracts.
     """
     return calcular_vencimiento(
