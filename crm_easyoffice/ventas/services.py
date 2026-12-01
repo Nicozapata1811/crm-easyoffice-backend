@@ -16,6 +16,7 @@ from django.conf import settings
 from django.db import transaction
 from django.db.models import Count
 from django.db.models import Sum
+from django.db.models.functions import TruncDate
 from django.dispatch import Signal
 from django.utils import timezone
 
@@ -372,6 +373,37 @@ def ventas_pagadas(desde: date, hasta: date) -> QuerySet[Venta]:
 def total_vendido(ventas: QuerySet[Venta]) -> int:
     """Sum of the sales' totals in CLP."""
     return int(ventas.aggregate(total=Sum("total"))["total"] or 0)
+
+
+def ventas_por_dia(
+    ventas: QuerySet[Venta],
+    desde: date,
+    hasta: date,
+) -> list[dict[str, Any]]:
+    """Amount and number of sales per payment day, every day of the period.
+
+    Days are local time, as in ``ventas_pagadas``. A day without sales is
+    there with zeros, so a chart of it has no gaps. One query.
+    """
+    filas = (
+        ventas.annotate(dia=TruncDate("pagada_en"))
+        .values("dia")
+        .annotate(monto=Sum("total"), cantidad=Count("id"))
+    )
+    por_dia = {fila["dia"]: fila for fila in filas}
+    resultado = []
+    dia = desde
+    while dia <= hasta:
+        fila = por_dia.get(dia)
+        resultado.append(
+            {
+                "fecha": dia.isoformat(),
+                "monto": int(fila["monto"]) if fila else 0,
+                "cantidad": fila["cantidad"] if fila else 0,
+            },
+        )
+        dia += timedelta(days=1)
+    return resultado
 
 
 def ventas_por_servicio(ventas: QuerySet[Venta]) -> list[dict[str, Any]]:

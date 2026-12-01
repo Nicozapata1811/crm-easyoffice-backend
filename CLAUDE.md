@@ -423,7 +423,10 @@ Tests use the simulated converter.
       `pagada_en` in the period, inclusive, local time (refunded, void and
       unpaid excluded); `total_vendido(ventas)`: their total;
       `ventas_por_servicio(ventas)`: amount per catalogue service, where
-      `cantidad` is the number of sales that include the service.
+      `cantidad` is the number of sales that include the service;
+      `ventas_por_dia(ventas, desde, hasta)`: amount and count per payment
+      day, local time, every day of the period with zeros (`ventas.por_dia`,
+      the dashboard's sales chart).
     - `tramites.services.ventas_por_ejecutivo(ventas)`: per executive through
       the sale's first case: the contract's `ejecutivo_responsable`, else
       `creado_por` if staff (no `CuentaCliente`), else `None`.

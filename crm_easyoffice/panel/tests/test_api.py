@@ -171,11 +171,14 @@ class TestIndicadores:
             "total",
             "por_servicio",
             "por_ejecutivo",
+            "por_dia",
         }
+        assert set(data["ventas"]["por_dia"][0]) == {"fecha", "monto", "cantidad"}
         assert data["datos_de_ejemplo"] == []
 
     def test_every_figure_is_real(self, administrador, operacion):
         data = administrador.get(reverse("panel:indicadores"), SEPTIEMBRE).data
+        por_dia = data["ventas"].pop("por_dia")
 
         assert data["fecha_referencia"] == "2026-09-30"
         assert data["servicios"] == {
@@ -184,6 +187,16 @@ class TestIndicadores:
             "vencidos": 1,
             "dias_aviso": 30,
         }
+        # Every day of September, adding up to the period's total.
+        assert [dia["fecha"] for dia in (por_dia[0], por_dia[-1])] == [
+            "2026-09-01",
+            "2026-09-30",
+        ]
+        assert (
+            len(por_dia),
+            sum(dia["monto"] for dia in por_dia),
+            sum(dia["cantidad"] for dia in por_dia),
+        ) == (30, 105000, 2)
         assert data["ventas"] == {
             "moneda": "CLP",
             "total": 105000,
@@ -236,8 +249,9 @@ class TestIndicadores:
         operacion,
         django_assert_max_num_queries,
     ):
-        # Two per client count and per name lookup, one per other figure.
-        with django_assert_max_num_queries(10):
+        # Two per client count and per name lookup, one per other figure
+        # (sales per day included).
+        with django_assert_max_num_queries(11):
             calcular_indicadores(date(2026, 9, 1), date(2026, 9, 30))
 
     @pytest.mark.parametrize(
