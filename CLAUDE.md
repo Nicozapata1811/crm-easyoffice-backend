@@ -491,6 +491,8 @@ Tests use the simulated converter.
     descriptions are ours and edited in the admin); `0013_seed_planes_bodega`
     then makes the bodega bookable by plan (see the warehouse case below),
     and 0018–0021 price and sell the three documents (VAT below).
+    `0022_quitar_poder_simple` hides the poder simple's card (its template
+    has not arrived); the row stays, to be shown again from the admin.
     `precio_incluye_iva` records
     how each price reads while the VAT question is open (RN-44 vs the
     template's "más I.V.A."); every price stays unconfirmed until then.

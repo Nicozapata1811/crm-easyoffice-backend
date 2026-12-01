@@ -73,7 +73,7 @@ def test_the_three_services_are_sold_online_at_their_net_price_plus_vat():
     ):
         assert servicios[codigo]["se_vende_en_portal"] is True
         assert servicios[codigo]["precio_incluye_iva"] is False
-    assert servicios["poder-simple"]["se_vende_en_portal"] is False
+    assert "poder-simple" not in servicios
 
 
 def test_the_portal_form_names_its_own_form_and_the_price_split():
