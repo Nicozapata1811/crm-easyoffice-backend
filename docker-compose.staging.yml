@@ -97,7 +97,7 @@ services:
       retries: 12
 
   redis:
-    image: docker.io/redis:7.2
+    image: docker.io/redis:8.12
     restart: unless-stopped
     logging: *logging
     mem_limit: 128m
